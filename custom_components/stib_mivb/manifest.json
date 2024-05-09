@@ -1,12 +1,14 @@
 {
   "domain": "stib_mivb",
   "name": "STIB-MIVB",
-  "documentation": "https://github.com/antoninj/stib-mivb",
-  "issue_tracker": "https://github.com/antoninj/stib-mivb/issues",
-  "dependencies": [],
+  "codeowners": [
+    "@antoninj"
+  ],
   "config_flow": true,
-  "codeowners": ["@antoninj"],
+  "dependencies": [],
+  "documentation": "https://github.com/antoninj/stib-mivb",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/antoninj/stib-mivb/issues",
   "requirements": [],
-  "version": "0.0.0",
-  "iot_class": "cloud_polling"
+  "version": "0.0.0"
 }
