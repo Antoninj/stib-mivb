@@ -1,1 +1,6 @@
 homeassistant
+pre-commit
+black
+isort
+flake8
+reorder-python-imports
