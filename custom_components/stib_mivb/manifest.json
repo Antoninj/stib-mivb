@@ -1,0 +1,10 @@
+{
+  "domain": "stib_mivb",
+  "name": "STIB-MIVB",
+  "documentation": "https://github.com/antoninj/stib-mivb",
+  "issue_tracker": "https://github.com/antoninj/stib-mivb/issues",
+  "dependencies": [],
+  "config_flow": true,
+  "codeowners": ["@antoninj"],
+  "requirements": []
+}
