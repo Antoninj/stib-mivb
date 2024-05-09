@@ -1,4 +1,5 @@
 """Constants for STIB-MIVB."""
+
 # Base component constants
 NAME = "STIB-MIVB"
 DOMAIN = "stib_mivb"

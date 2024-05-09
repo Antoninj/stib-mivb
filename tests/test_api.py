@@ -1,11 +1,11 @@
 """Tests for STIB-MIVB api."""
+
 import asyncio
 
 import aiohttp
-from custom_components.stib_mivb.api import (
-    StibMivbApiClient,
-)
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+from custom_components.stib_mivb.api import StibMivbApiClient
 
 
 async def test_api(hass, aioclient_mock, caplog):
