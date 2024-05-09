@@ -5,6 +5,10 @@
   "issue_tracker": "https://github.com/antoninj/stib-mivb/issues",
   "dependencies": [],
   "config_flow": true,
-  "codeowners": ["@antoninj"],
-  "requirements": []
+  "codeowners": [
+    "@antoninj"
+  ],
+  "requirements": [],
+  "version": "0.0.0",
+  "iot_class": "cloud_polling"
 }
