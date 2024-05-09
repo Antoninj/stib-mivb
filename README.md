@@ -79,7 +79,7 @@ Code template was mainly taken from [@Ludeeus](https://github.com/ludeeus)'s [in
 [buymecoffee]: https://www.buymeacoffee.com/antoninj
 [buymecoffeebadge]: https://img.shields.io/badge/buy%20me%20a%20coffee-donate-yellow.svg?style=for-the-badge
 [commits-shield]: https://img.shields.io/github/commit-activity/y/antoninj/stib-mivb.svg?style=for-the-badge
-[commits]: https://github.com/antoninj/stib-mivb/commits/main
+[commits]: https://github.com/antoninj/stib-mivb/commits/master
 [hacs]: https://hacs.xyz
 [hacsbadge]: https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge
 [discord]: https://discord.gg/Qa5fW2R
