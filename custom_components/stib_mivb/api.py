@@ -21,7 +21,7 @@ class StibMivbApiClient:
     ) -> None:
         """Sample API Client."""
         self._username = username
-        self._passeword = password
+        self._password = password
         self._session = session
 
     async def async_get_data(self) -> dict:
@@ -39,7 +39,7 @@ class StibMivbApiClient:
     ) -> dict:
         """Get information from the API."""
         try:
-            async with async_timeout.timeout(TIMEOUT, loop=asyncio.get_event_loop()):
+            async with async_timeout.timeout(TIMEOUT):
                 if method == "get":
                     response = await self._session.get(url, headers=headers)
                     return await response.json()

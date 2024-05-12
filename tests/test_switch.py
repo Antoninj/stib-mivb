@@ -12,10 +12,14 @@ from custom_components.stib_mivb.const import DEFAULT_NAME, DOMAIN, SWITCH
 from .const import MOCK_CONFIG
 
 
-async def test_switch_services(hass):
+async def test_switch_services(hass, aioclient_mock):
     """Test switch services."""
     # Create a mock entry so we don't have to go through config flow
+    aioclient_mock.get(
+        "https://jsonplaceholder.typicode.com/posts/1", json={"test": "test"}
+    )
     config_entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG, entry_id="test")
+    config_entry.add_to_hass(hass)
     assert await async_setup_entry(hass, config_entry)
     await hass.async_block_till_done()
 
