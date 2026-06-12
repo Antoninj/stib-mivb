@@ -35,12 +35,15 @@ jobs:
   hacs:
     runs-on: "ubuntu-latest"
     name: HACS
+    if: ${{ github.event.repository.private == false }}
     steps:
       - name: Check out the repository
         uses: "actions/checkout@v4.2.2"
 
       - name: HACS validation
         uses: "hacs/action@main"
+        env:
+          REPOSITORY_REF: ${{ github.head_ref || github.ref_name }}
         with:
           category: "integration"
           ignore: brands
