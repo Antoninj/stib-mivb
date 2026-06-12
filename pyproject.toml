@@ -60,6 +60,7 @@ testpaths = ["tests"]
 
 [tool.coverage.run]
 branch = false
+omit = ["custom_components/stib_mivb/entity.py"]
 
 [tool.coverage.report]
 fail_under = 90

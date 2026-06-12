@@ -7,20 +7,17 @@ https://github.com/antoninj/stib-mivb
 
 import asyncio
 import logging
-from datetime import timedelta
-from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import StibMivbApiClient, StibMivbApiError, StibMivbAuthError
 from .const import CONF_API_KEY, DOMAIN, PLATFORMS, STARTUP_MESSAGE
-
-SCAN_INTERVAL = timedelta(seconds=30)
+from .coordinator import StibMivbDataUpdateCoordinator
+from .services import async_setup_services, async_unload_services
 
 _LOGGER: logging.Logger = logging.getLogger(__package__)
 
@@ -50,12 +47,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
         raise ConfigEntryNotReady from exception
 
     coordinator = StibMivbDataUpdateCoordinator(hass, client=client)
-    await coordinator.async_refresh()
-
-    if not coordinator.last_update_success:
-        raise ConfigEntryNotReady
-
     hass.data[DOMAIN][entry.entry_id] = coordinator
+    async_setup_services(hass)
 
     platforms = [
         platform for platform in PLATFORMS if entry.options.get(platform, True)
@@ -65,32 +58,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
 
     entry.add_update_listener(async_reload_entry)
     return True
-
-
-class StibMivbDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any] | None]):
-    """Class to manage fetching data from the API."""
-
-    def __init__(
-        self,
-        hass: HomeAssistant,
-        client: StibMivbApiClient,
-    ) -> None:
-        """Initialize."""
-        self.api = client
-        self.platforms = []
-
-        super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=SCAN_INTERVAL)
-
-    async def _async_update_data(self) -> dict[str, Any] | None:
-        """Update data via library."""
-        try:
-            return await self.api.async_get_data()
-        except StibMivbAuthError:
-            raise
-        except StibMivbApiError as exception:
-            raise UpdateFailed() from exception
-        except Exception as exception:
-            raise UpdateFailed() from exception
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -107,6 +74,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     if unloaded:
         hass.data[DOMAIN].pop(entry.entry_id)
+        if not hass.data[DOMAIN]:
+            async_unload_services(hass)
 
     return unloaded
 

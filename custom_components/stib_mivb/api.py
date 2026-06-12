@@ -78,6 +78,10 @@ class StibMivbApiClient:
         """Fetch stop-details with explicit query parameters."""
         return await self.async_fetch_dataset(Dataset.STOP_DETAILS, **kwargs)
 
+    async def async_get_stops_by_line(self, **kwargs: Any) -> dict[str, Any]:
+        """Fetch stops-by-line with explicit query parameters."""
+        return await self.async_fetch_dataset(Dataset.STOPS_BY_LINE, **kwargs)
+
     async def async_get_shape_files(self) -> dict[str, Any]:
         """Fetch shape-files metadata."""
         return await self.async_fetch_dataset(Dataset.SHAPE_FILES)

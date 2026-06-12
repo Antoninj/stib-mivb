@@ -1,34 +1,15 @@
 """Sensor platform for STIB-MIVB."""
 
-from .const import DEFAULT_NAME, DOMAIN, ICON, SENSOR
-from .entity import StibMivbEntity
+from __future__ import annotations
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 
-async def async_setup_entry(hass, entry, async_add_devices):
-    """Setup sensor platform."""
-    coordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_devices([StibMivbSensor(coordinator, entry)])
-
-
-class StibMivbSensor(StibMivbEntity):
-    """stib_mivb Sensor class."""
-
-    @property
-    def name(self):
-        """Return the name of the sensor."""
-        return f"{DEFAULT_NAME}_{SENSOR}"
-
-    @property
-    def state(self):
-        """Return the state of the sensor."""
-        return self.coordinator.data.get("body")
-
-    @property
-    def icon(self):
-        """Return the icon of the sensor."""
-        return ICON
-
-    @property
-    def device_class(self):
-        """Return de device class of the sensor."""
-        return "stib_mivb__custom_device_class"
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry,
+    async_add_devices: AddEntitiesCallback,
+) -> None:
+    """Set up monitor-backed sensors."""
+    async_add_devices([])
