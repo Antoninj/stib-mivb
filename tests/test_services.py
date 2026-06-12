@@ -1,0 +1,357 @@
+"""Tests for STIB-MIVB services."""
+
+from unittest.mock import AsyncMock, patch
+
+import pytest
+from homeassistant.exceptions import HomeAssistantError
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.stib_mivb.api import StibMivbApiError, StibMivbAuthError
+from custom_components.stib_mivb.const import (
+    CONF_DESTINATION,
+    CONF_DIRECTION,
+    CONF_LIMIT,
+    CONF_LINE_ID,
+    CONF_NAME,
+    CONF_STOP_ID,
+    DOMAIN,
+    SERVICE_GET_STOP_DETAILS,
+    SERVICE_GET_STOPS_BY_LINE,
+    SERVICE_GET_WAITING_TIMES,
+)
+
+from .const import MOCK_CONFIG
+
+
+async def test_get_waiting_times_service(hass, bypass_get_data):
+    """Test get waiting times service returns normalized departures."""
+    config_entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG, entry_id="test")
+    config_entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    with patch(
+        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_waiting_times",
+        new=AsyncMock(
+            return_value={
+                "results": [
+                    {
+                        "pointid": "3751",
+                        "lineid": "T81",
+                        "passingtimes": (
+                            '[{"destination":{"fr":"NEERPEDE"},'
+                            '"expectedArrivalTime":"2026-06-12T23:28:41.633+02:00",'
+                            '"lineId":"T81","message":"4"},'
+                            '{"destination":{"fr":"MONTGOMERY"},'
+                            '"expectedArrivalTime":"2026-06-12T23:45:41.633+02:00",'
+                            '"lineId":"T81","message":"12"}]'
+                        ),
+                    }
+                ],
+                "total_count": 1,
+            }
+        ),
+    ) as async_get_waiting_times:
+        response = await hass.services.async_call(
+            DOMAIN,
+            SERVICE_GET_WAITING_TIMES,
+            {
+                CONF_STOP_ID: "3751",
+                CONF_LINE_ID: "T81",
+                CONF_LIMIT: 5,
+            },
+            blocking=True,
+            return_response=True,
+        )
+
+    async_get_waiting_times.assert_awaited_once_with(
+        where='pointid=3751 AND lineid="T81"',
+        limit=5,
+    )
+    assert response == {
+        "departures": [
+            {
+                "stop_id": "3751",
+                "stop_name": None,
+                "line_id": "T81",
+                "destination": "NEERPEDE",
+                "minutes": 4,
+                "expected_arrival": "2026-06-12T23:28:41.633000+02:00",
+            },
+            {
+                "stop_id": "3751",
+                "stop_name": None,
+                "line_id": "T81",
+                "destination": "MONTGOMERY",
+                "minutes": 12,
+                "expected_arrival": "2026-06-12T23:45:41.633000+02:00",
+            },
+        ],
+        "total_count": 1,
+    }
+
+
+async def test_get_waiting_times_service_filters_destination(hass, bypass_get_data):
+    """Test get waiting times service filters normalized departures by destination."""
+    config_entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG, entry_id="test")
+    config_entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    with patch(
+        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_waiting_times",
+        return_value={
+            "results": [
+                {
+                    "pointid": "3751",
+                    "lineid": "T81",
+                    "passingtimes": (
+                        '[{"destination":{"fr":"NEERPEDE"},"lineId":"T81",'
+                        '"message":"4"},{"destination":{"fr":"MONTGOMERY"},'
+                        '"lineId":"T81","message":"12"}]'
+                    ),
+                }
+            ],
+            "total_count": 1,
+        },
+    ):
+        response = await hass.services.async_call(
+            DOMAIN,
+            SERVICE_GET_WAITING_TIMES,
+            {CONF_DESTINATION: "neer", CONF_LIMIT: 5},
+            blocking=True,
+            return_response=True,
+        )
+
+    assert response["departures"] == [
+        {
+            "stop_id": "3751",
+            "stop_name": None,
+            "line_id": "T81",
+            "destination": "NEERPEDE",
+            "minutes": 4,
+            "expected_arrival": None,
+        }
+    ]
+
+
+async def test_get_waiting_times_service_unloads(hass, bypass_get_data):
+    """Test services are unloaded with the last config entry."""
+    config_entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG, entry_id="test")
+    config_entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.services.has_service(DOMAIN, SERVICE_GET_WAITING_TIMES)
+
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert not hass.services.has_service(DOMAIN, SERVICE_GET_WAITING_TIMES)
+    assert not hass.services.has_service(DOMAIN, SERVICE_GET_STOP_DETAILS)
+
+
+async def test_get_stop_details_service(hass, bypass_get_data):
+    """Test get stop details service returns normalized stops."""
+    config_entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG, entry_id="test")
+    config_entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    with patch(
+        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_stop_details",
+        new=AsyncMock(
+            return_value={
+                "results": [
+                    {
+                        "gpscoordinates": (
+                            '{"latitude":50.901558,"longitude":4.348599}'
+                        ),
+                        "id": "2746",
+                        "name": '{"fr":"ESPLANADE","nl":"ESPLANADE"}',
+                    }
+                ],
+                "total_count": 1,
+            }
+        ),
+    ) as async_get_stop_details:
+        response = await hass.services.async_call(
+            DOMAIN,
+            SERVICE_GET_STOP_DETAILS,
+            {
+                CONF_STOP_ID: "2746",
+                CONF_NAME: "esplanade",
+                CONF_LIMIT: 5,
+            },
+            blocking=True,
+            return_response=True,
+        )
+
+    async_get_stop_details.assert_awaited_once_with(where="id=2746", limit=5)
+    assert response == {
+        "stops": [
+            {
+                "stop_id": "2746",
+                "name": "ESPLANADE",
+                "latitude": 50.901558,
+                "longitude": 4.348599,
+            }
+        ],
+        "total_count": 1,
+    }
+
+
+async def test_get_waiting_times_service_errors(hass, bypass_get_data):
+    """Test get waiting times service maps API errors."""
+    config_entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG, entry_id="test")
+    config_entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    with patch(
+        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_waiting_times",
+        side_effect=StibMivbAuthError("auth"),
+    ):
+        with pytest.raises(HomeAssistantError, match="API key"):
+            await hass.services.async_call(
+                DOMAIN,
+                SERVICE_GET_WAITING_TIMES,
+                blocking=True,
+                return_response=True,
+            )
+
+
+async def test_get_stop_details_service_errors(hass, bypass_get_data):
+    """Test get stop details service maps API errors."""
+    config_entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG, entry_id="test")
+    config_entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    with patch(
+        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_stop_details",
+        side_effect=StibMivbAuthError("auth"),
+    ):
+        with pytest.raises(HomeAssistantError, match="API key"):
+            await hass.services.async_call(
+                DOMAIN,
+                SERVICE_GET_STOP_DETAILS,
+                blocking=True,
+                return_response=True,
+            )
+
+
+async def test_get_stops_by_line_service(hass, bypass_get_data):
+    """Test get stops by line service returns normalized line sequences."""
+    config_entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG, entry_id="test")
+    config_entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    with patch(
+        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_stops_by_line",
+        return_value={
+            "results": [
+                {
+                    "destination": '{"fr":"BOONDAEL GARE","nl":"BOONDAAL STATION"}',
+                    "direction": "City",
+                    "lineid": "25",
+                    "points": ('[{"id":"0539","order":1},{"id":"0536","order":2}]'),
+                }
+            ],
+            "total_count": 1,
+        },
+    ) as async_get_stops_by_line:
+        response = await hass.services.async_call(
+            DOMAIN,
+            SERVICE_GET_STOPS_BY_LINE,
+            {
+                CONF_LINE_ID: "25",
+                CONF_DIRECTION: "City",
+                CONF_DESTINATION: "BOONDAEL",
+                CONF_LIMIT: 5,
+            },
+            blocking=True,
+            return_response=True,
+        )
+
+    async_get_stops_by_line.assert_awaited_once_with(where="lineid=25", limit=5)
+    assert response == {
+        "lines": [
+            {
+                "line_id": "25",
+                "direction": "City",
+                "destination": "BOONDAEL GARE",
+                "points": [
+                    {"stop_id": "0539", "order": 1},
+                    {"stop_id": "0536", "order": 2},
+                ],
+            }
+        ],
+        "total_count": 1,
+    }
+
+
+async def test_get_stops_by_line_service_errors(hass, bypass_get_data):
+    """Test get stops by line service maps API errors."""
+    config_entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG, entry_id="test")
+    config_entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    with patch(
+        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_stops_by_line",
+        side_effect=StibMivbAuthError("auth"),
+    ):
+        with pytest.raises(HomeAssistantError, match="API key"):
+            await hass.services.async_call(
+                DOMAIN,
+                SERVICE_GET_STOPS_BY_LINE,
+                {CONF_LINE_ID: "25"},
+                blocking=True,
+                return_response=True,
+            )
+
+    with patch(
+        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_stops_by_line",
+        side_effect=StibMivbApiError("error"),
+    ):
+        with pytest.raises(HomeAssistantError, match="stops by line"):
+            await hass.services.async_call(
+                DOMAIN,
+                SERVICE_GET_STOPS_BY_LINE,
+                {CONF_LINE_ID: "25"},
+                blocking=True,
+                return_response=True,
+            )
+
+    with patch(
+        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_stop_details",
+        side_effect=StibMivbApiError("error"),
+    ):
+        with pytest.raises(HomeAssistantError, match="stop details"):
+            await hass.services.async_call(
+                DOMAIN,
+                SERVICE_GET_STOP_DETAILS,
+                blocking=True,
+                return_response=True,
+            )
+
+    with patch(
+        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_waiting_times",
+        side_effect=StibMivbApiError("error"),
+    ):
+        with pytest.raises(HomeAssistantError, match="waiting times"):
+            await hass.services.async_call(
+                DOMAIN,
+                SERVICE_GET_WAITING_TIMES,
+                blocking=True,
+                return_response=True,
+            )

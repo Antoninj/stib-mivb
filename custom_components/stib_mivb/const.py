@@ -23,6 +23,17 @@ PLATFORMS = [SENSOR]
 # Configuration and options
 CONF_ENABLED = "enabled"
 CONF_API_KEY = "api_key"
+CONF_DESTINATION = "destination"
+CONF_DIRECTION = "direction"
+CONF_LINE_ID = "line_id"
+CONF_LIMIT = "limit"
+CONF_NAME = "name"
+CONF_STOP_ID = "stop_id"
+
+# Services
+SERVICE_GET_STOP_DETAILS = "get_stop_details"
+SERVICE_GET_STOPS_BY_LINE = "get_stops_by_line"
+SERVICE_GET_WAITING_TIMES = "get_waiting_times"
 
 # Defaults
 DEFAULT_NAME = DOMAIN

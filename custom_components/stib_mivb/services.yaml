@@ -1,0 +1,89 @@
+get_waiting_times:
+  name: Get waiting times
+  description: Get current STIB-MIVB departures for an optional stop and line filter.
+  fields:
+    stop_id:
+      name: Stop ID
+      description: STIB-MIVB stop identifier, for example 3751.
+      example: "3751"
+      selector:
+        text:
+    line_id:
+      name: Line ID
+      description: STIB-MIVB line identifier, for example T81.
+      example: T81
+      selector:
+        text:
+    destination:
+      name: Destination
+      description: Optional destination text used to filter returned departures.
+      example: NEERPEDE
+      selector:
+        text:
+    limit:
+      name: Limit
+      description: Maximum number of departures to return.
+      default: 5
+      selector:
+        number:
+          min: 1
+          max: 50
+          mode: box
+
+get_stop_details:
+  name: Get stop details
+  description: Get STIB-MIVB stop details for an optional stop ID or name filter.
+  fields:
+    stop_id:
+      name: Stop ID
+      description: STIB-MIVB stop identifier, for example 3751.
+      example: "3751"
+      selector:
+        text:
+    name:
+      name: Name
+      description: Optional stop name text used to filter returned stops.
+      example: ESPLANADE
+      selector:
+        text:
+    limit:
+      name: Limit
+      description: Maximum number of stops to return.
+      default: 5
+      selector:
+        number:
+          min: 1
+          max: 50
+          mode: box
+
+get_stops_by_line:
+  name: Get stops by line
+  description: Get the ordered stop sequence for a STIB-MIVB line.
+  fields:
+    line_id:
+      name: Line ID
+      description: STIB-MIVB line identifier, for example 25.
+      example: "25"
+      selector:
+        text:
+    direction:
+      name: Direction
+      description: Optional direction filter.
+      example: City
+      selector:
+        text:
+    destination:
+      name: Destination
+      description: Optional destination filter.
+      example: BOONDAEL GARE
+      selector:
+        text:
+    limit:
+      name: Limit
+      description: Maximum number of line sequences to return.
+      default: 5
+      selector:
+        number:
+          min: 1
+          max: 50
+          mode: box

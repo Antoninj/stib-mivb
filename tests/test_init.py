@@ -8,12 +8,12 @@ from homeassistant.helpers.update_coordinator import UpdateFailed
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.stib_mivb import (
-    StibMivbDataUpdateCoordinator,
     async_reload_entry,
     async_setup_entry,
 )
 from custom_components.stib_mivb.api import StibMivbApiError, StibMivbAuthError
 from custom_components.stib_mivb.const import DOMAIN
+from custom_components.stib_mivb.coordinator import StibMivbDataUpdateCoordinator
 
 from .const import MOCK_CONFIG
 
@@ -92,6 +92,40 @@ async def test_coordinator_update_errors(hass):
 
     with pytest.raises(UpdateFailed):
         await coordinator._async_update_data()
+
+
+async def test_coordinator_parses_waiting_times(hass):
+    """Test coordinator exposes typed waiting-time data."""
+    api_client = Mock()
+    api_client.async_get_data = AsyncMock(
+        return_value={
+            "results": [
+                {
+                    "pointid": "8122",
+                    "stop_name": "Central Station",
+                    "lineid": "1",
+                    "destination": "Gare de l'Ouest",
+                    "passingtimes": [
+                        {
+                            "message": "3",
+                            "expectedArrivalTime": "2026-06-12T10:03:00+00:00",
+                        }
+                    ],
+                }
+            ],
+            "total_count": 1,
+        }
+    )
+    coordinator = StibMivbDataUpdateCoordinator(hass, client=api_client)
+
+    data = await coordinator._async_update_data()
+
+    assert len(data) == 1
+    assert data[0].stop_id == "8122"
+    assert data[0].stop_name == "Central Station"
+    assert data[0].line_id == "1"
+    assert data[0].destination == "Gare de l'Ouest"
+    assert data[0].minutes == 3
 
 
 async def test_async_reload_entry(hass, bypass_get_data):

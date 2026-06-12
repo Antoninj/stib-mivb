@@ -1,4 +1,4 @@
-"""StibMivbEntity class"""
+"""Shared entity helpers for STIB-MIVB."""
 
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -29,6 +29,5 @@ class StibMivbEntity(CoordinatorEntity):
         """Return the state attributes."""
         return {
             "attribution": ATTRIBUTION,
-            "id": str(self.coordinator.data.get("id")),
             "integration": DOMAIN,
         }
