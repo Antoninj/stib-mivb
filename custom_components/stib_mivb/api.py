@@ -1,76 +1,149 @@
-"""Sample API Client."""
+"""Belgian Mobility dataset client for STIB-MIVB."""
 
-import asyncio
+from __future__ import annotations
+
 import logging
-import socket
+from enum import StrEnum
 from typing import Any
 
-import aiohttp
+import httpx
 
+DEFAULT_BASE_URL = (
+    "https://api-management-opendata-production.azure-api.net/api/datasets/stibmivb"
+)
 TIMEOUT = 10
-
 
 _LOGGER: logging.Logger = logging.getLogger(__package__)
 
-HEADERS = {"Content-type": "application/json; charset=UTF-8"}
+
+class Dataset(StrEnum):
+    """Known STIB-MIVB Belgian Mobility datasets."""
+
+    WAITING_TIMES = "rt/WaitingTimes"
+    TRAVELLERS_INFORMATION = "rt/TravellersInformation"
+    STOP_DETAILS = "static/StopDetails"
+    STOPS_BY_LINE = "static/stopsByLine"
+    SHAPE_FILES = "static/shape-files"
+
+
+class StibMivbApiError(Exception):
+    """Base error for STIB-MIVB API failures."""
+
+
+class StibMivbAuthError(StibMivbApiError):
+    """Raised when the API key is rejected."""
 
 
 class StibMivbApiClient:
+    """Client for STIB-MIVB datasets exposed by Belgian Mobility."""
+
     def __init__(
-        self, username: str, password: str, session: aiohttp.ClientSession
+        self,
+        api_key: str,
+        base_url: str = DEFAULT_BASE_URL,
+        transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
-        """Sample API Client."""
-        self._username = username
-        self._password = password
-        self._session = session
+        self._base_url = base_url.rstrip("/")
+        self._client = httpx.AsyncClient(
+            headers={
+                "Accept": "application/json",
+                "bmc-partner-key": api_key,
+            },
+            timeout=httpx.Timeout(TIMEOUT),
+            transport=transport,
+        )
 
-    async def async_get_data(self) -> dict[str, Any] | None:
-        """Get data from the API."""
-        url = "https://jsonplaceholder.typicode.com/posts/1"
-        return await self.api_wrapper("get", url)
+    async def async_get_data(self) -> dict[str, Any]:
+        """Fetch the primary waiting-times dataset."""
+        return await self.async_get_waiting_times(limit=1)
 
-    async def async_set_title(self, value: str) -> None:
-        """Get data from the API."""
-        url = "https://jsonplaceholder.typicode.com/posts/1"
-        await self.api_wrapper("patch", url, data={"title": value}, headers=HEADERS)
+    async def async_get_waiting_times(
+        self,
+        **kwargs: Any,
+    ) -> dict[str, Any]:
+        """Fetch waiting-times with explicit query parameters."""
+        return await self.async_fetch_dataset(Dataset.WAITING_TIMES, **kwargs)
 
-    async def api_wrapper(
-        self, method: str, url: str, data: dict = {}, headers: dict = {}
-    ) -> dict[str, Any] | None:
-        """Get information from the API."""
+    async def async_get_travellers_information(
+        self,
+        **kwargs: Any,
+    ) -> dict[str, Any]:
+        """Fetch travellers-information with explicit query parameters."""
+        return await self.async_fetch_dataset(
+            Dataset.TRAVELLERS_INFORMATION,
+            **kwargs,
+        )
+
+    async def async_get_stop_details(self, **kwargs: Any) -> dict[str, Any]:
+        """Fetch stop-details with explicit query parameters."""
+        return await self.async_fetch_dataset(Dataset.STOP_DETAILS, **kwargs)
+
+    async def async_get_shape_files(self) -> dict[str, Any]:
+        """Fetch shape-files metadata."""
+        return await self.async_fetch_dataset(Dataset.SHAPE_FILES)
+
+    async def async_fetch_dataset(
+        self,
+        dataset: Dataset,
+        *,
+        select: str | None = None,
+        where: str | None = None,
+        group_by: str | None = None,
+        order_by: str | None = None,
+        limit: int | None = None,
+        offset: int | None = None,
+    ) -> dict[str, Any]:
+        """Fetch a dataset using the common Belgian Mobility query API."""
+        params = {
+            key: value
+            for key, value in {
+                "select": select,
+                "where": where,
+                "group_by": group_by,
+                "order_by": order_by,
+                "limit": limit,
+                "offset": offset,
+            }.items()
+            if value is not None
+        }
+        return await self._request_json(f"{self._base_url}/{dataset.value}/", params)
+
+    async def _request_json(
+        self,
+        url: str,
+        params: dict[str, Any],
+    ) -> dict[str, Any]:
         try:
-            async with asyncio.timeout(TIMEOUT):
-                if method == "get":
-                    response = await self._session.get(url, headers=headers)
-                    return await response.json()
+            response = await self._client.get(url, params=params)
+            if response.status_code in (401, 403):
+                raise StibMivbAuthError("The provided API key was rejected.")
 
-                elif method == "put":
-                    await self._session.put(url, headers=headers, json=data)
+            response.raise_for_status()
+            data = response.json()
+        except StibMivbApiError:
+            raise
+        except httpx.TimeoutException as exception:
+            _LOGGER.error("Timeout fetching information from %s - %s", url, exception)
+            raise StibMivbApiError("Timeout fetching information.") from exception
+        except httpx.HTTPError as exception:
+            _LOGGER.error("Error fetching information from %s - %s", url, exception)
+            raise StibMivbApiError("Error fetching information.") from exception
+        except (KeyError, TypeError, ValueError) as exception:
+            _LOGGER.error("Error parsing information from %s - %s", url, exception)
+            raise StibMivbApiError("Error parsing API response.") from exception
 
-                elif method == "patch":
-                    await self._session.patch(url, headers=headers, json=data)
+        if not isinstance(data, dict):
+            raise StibMivbApiError("Unexpected API response.")
+        if "results" not in data or "total_count" not in data:
+            raise StibMivbApiError("Unexpected dataset response.")
 
-                elif method == "post":
-                    await self._session.post(url, headers=headers, json=data)
+        return data
 
-        except asyncio.TimeoutError as exception:
-            _LOGGER.error(
-                "Timeout error fetching information from %s - %s",
-                url,
-                exception,
-            )
 
-        except (KeyError, TypeError) as exception:
-            _LOGGER.error(
-                "Error parsing information from %s - %s",
-                url,
-                exception,
-            )
-        except (aiohttp.ClientError, socket.gaierror) as exception:
-            _LOGGER.error(
-                "Error fetching information from %s - %s",
-                url,
-                exception,
-            )
-        except Exception as exception:  # pylint: disable=broad-except
-            _LOGGER.error("Something really wrong happened! - %s", exception)
+__all__ = [
+    "DEFAULT_BASE_URL",
+    "Dataset",
+    "StibMivbApiClient",
+    "StibMivbApiError",
+    "StibMivbAuthError",
+]

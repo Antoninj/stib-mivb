@@ -6,7 +6,7 @@ DOMAIN = "stib_mivb"
 DOMAIN_DATA = f"{DOMAIN}_data"
 VERSION = "0.1.0"
 
-ATTRIBUTION = "Data provided by http://jsonplaceholder.typicode.com/"
+ATTRIBUTION = "Data provided by Belgian Mobility Company open data portal"
 ISSUE_URL = "https://github.com/antoninj/stib-mivb/issues"
 
 # Icons
@@ -16,16 +16,13 @@ ICON = "mdi:format-quote-close"
 BINARY_SENSOR_DEVICE_CLASS = "connectivity"
 
 # Platforms
-BINARY_SENSOR = "binary_sensor"
 SENSOR = "sensor"
-SWITCH = "switch"
-PLATFORMS = [BINARY_SENSOR, SENSOR, SWITCH]
+PLATFORMS = [SENSOR]
 
 
 # Configuration and options
 CONF_ENABLED = "enabled"
-CONF_USERNAME = "username"
-CONF_PASSWORD = "password"
+CONF_API_KEY = "api_key"
 
 # Defaults
 DEFAULT_NAME = DOMAIN

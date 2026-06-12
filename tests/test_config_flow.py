@@ -8,11 +8,9 @@ from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.stib_mivb.const import (
-    BINARY_SENSOR,
     DOMAIN,
     PLATFORMS,
     SENSOR,
-    SWITCH,
 )
 
 from .const import MOCK_CONFIG
@@ -51,8 +49,8 @@ async def test_successful_config_flow(hass, bypass_get_data):
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "user"
 
-    # If a user were to enter `test_username` for username and `test_password`
-    # for password, it would result in this function call
+    # If a user were to enter `test_api_key` for the API key, it would result in
+    # this function call.
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], user_input=MOCK_CONFIG
     )
@@ -60,7 +58,7 @@ async def test_successful_config_flow(hass, bypass_get_data):
     # Check that the config flow is complete and a new entry is created with
     # the input data
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == "test_username"
+    assert result["title"] == "STIB-MIVB"
     assert result["data"] == MOCK_CONFIG
     assert result["result"]
 
@@ -69,7 +67,7 @@ async def test_successful_config_flow(hass, bypass_get_data):
 # We use the `error_on_get_data` mock instead of `bypass_get_data`
 # (note the function parameters) to raise an Exception during
 # validation of the input config.
-async def test_failed_config_flow(hass, error_on_get_data):
+async def test_failed_config_flow(hass, error_on_auth):
     """Test a failed config flow due to credential validation failure."""
 
     result = await hass.config_entries.flow.async_init(
@@ -106,12 +104,12 @@ async def test_options_flow(hass):
     # Enter some fake data into the form
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        user_input={platform: platform != SENSOR for platform in PLATFORMS},
+        user_input={platform: False for platform in PLATFORMS},
     )
 
     # Verify that the flow finishes
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == "test_username"
+    assert result["title"] == "STIB-MIVB"
 
     # Verify that the options were updated
-    assert entry.options == {BINARY_SENSOR: True, SENSOR: False, SWITCH: True}
+    assert entry.options == {SENSOR: False}

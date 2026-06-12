@@ -1,87 +1,122 @@
 """Tests for STIB-MIVB api."""
 
-import asyncio
+import httpx
+import pytest
 
-import aiohttp
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from custom_components.stib_mivb.api import (
+    StibMivbApiClient,
+    StibMivbApiError,
+    StibMivbAuthError,
+)
 
-from custom_components.stib_mivb.api import StibMivbApiClient
+
+def _transport(
+    responses: dict[str, tuple[int, dict]],
+) -> httpx.MockTransport:
+    def _handler(request: httpx.Request) -> httpx.Response:
+        status_code, body = responses[str(request.url)]
+        return httpx.Response(status_code, json=body)
+
+    return httpx.MockTransport(_handler)
 
 
-async def test_api(hass, aioclient_mock, caplog):
+async def test_api():
     """Test API calls."""
-
-    # To test the api submodule, we first create an instance of our API client
-    api = StibMivbApiClient("test", "test", async_get_clientsession(hass))
-
-    # Use aioclient_mock which is provided by `pytest_homeassistant_custom_components`
-    # to mock responses to aiohttp requests. In this case we are telling the mock to
-    # return {"test": "test"} when a `GET` call is made to the specified URL. We then
-    # call `async_get_data` which will make that `GET` request.
-    aioclient_mock.get(
-        "https://jsonplaceholder.typicode.com/posts/1", json={"test": "test"}
-    )
-    assert await api.async_get_data() == {"test": "test"}
-
-    # We do the same for `async_set_title`. Note the difference in the mock call
-    # between the previous step and this one. We use `patch` here instead of `get`
-    # because we know that `async_set_title` calls `api_wrapper` with `patch` as the
-    # first parameter
-    aioclient_mock.patch("https://jsonplaceholder.typicode.com/posts/1")
-    assert await api.async_set_title("test") is None
-
-    # In order to get 100% coverage, we need to test `api_wrapper` to test the code
-    # that isn't already called by `async_get_data` and `async_set_title`. Because the
-    # only logic that lives inside `api_wrapper` that is not being handled by a third
-    # party library (aiohttp) is the exception handling, we also want to simulate
-    # raising the exceptions to ensure that the function handles them as expected.
-    # The caplog fixture allows access to log messages in tests. This is particularly
-    # useful during exception handling testing since often the only action as part of
-    # exception handling is a logging statement
-    caplog.clear()
-    aioclient_mock.put(
-        "https://jsonplaceholder.typicode.com/posts/1", exc=asyncio.TimeoutError
-    )
-    assert (
-        await api.api_wrapper("put", "https://jsonplaceholder.typicode.com/posts/1")
-        is None
-    )
-    assert (
-        len(caplog.record_tuples) == 1
-        and "Timeout error fetching information from" in caplog.record_tuples[0][2]
+    api = StibMivbApiClient(
+        "test_api_key",
+        transport=_transport(
+            {
+                "https://api-management-opendata-production.azure-api.net/api/datasets/stibmivb/rt/WaitingTimes/?limit=1": (
+                    200,
+                    {
+                        "results": [
+                            {"stop_name": "Central Station", "waiting_time": 5}
+                        ],
+                        "total_count": 1,
+                    },
+                ),
+                "https://api-management-opendata-production.azure-api.net/api/datasets/stibmivb/rt/TravellersInformation/": (
+                    200,
+                    {
+                        "results": [{"message": "Service update"}],
+                        "total_count": 1,
+                    },
+                ),
+                "https://api-management-opendata-production.azure-api.net/api/datasets/stibmivb/static/StopDetails/": (
+                    200,
+                    {
+                        "results": [{"stop_name": "Central Station", "stop_id": "123"}],
+                        "total_count": 1,
+                    },
+                ),
+                "https://api-management-opendata-production.azure-api.net/api/datasets/stibmivb/static/shape-files/": (
+                    200,
+                    {"results": [{"dataset": "shape-files"}], "total_count": 1},
+                ),
+            }
+        ),
     )
 
-    caplog.clear()
-    aioclient_mock.post(
-        "https://jsonplaceholder.typicode.com/posts/1", exc=aiohttp.ClientError
-    )
-    assert (
-        await api.api_wrapper("post", "https://jsonplaceholder.typicode.com/posts/1")
-        is None
-    )
-    assert (
-        len(caplog.record_tuples) == 1
-        and "Error fetching information from" in caplog.record_tuples[0][2]
+    assert await api.async_get_data() == {
+        "results": [{"stop_name": "Central Station", "waiting_time": 5}],
+        "total_count": 1,
+    }
+    assert await api.async_get_travellers_information() == {
+        "results": [{"message": "Service update"}],
+        "total_count": 1,
+    }
+    assert await api.async_get_stop_details() == {
+        "results": [{"stop_name": "Central Station", "stop_id": "123"}],
+        "total_count": 1,
+    }
+    assert await api.async_get_shape_files() == {
+        "results": [{"dataset": "shape-files"}],
+        "total_count": 1,
+    }
+
+
+async def test_api_auth_error():
+    """Test auth failures are surfaced explicitly."""
+    api = StibMivbApiClient(
+        "test_api_key",
+        transport=_transport(
+            {
+                "https://api-management-opendata-production.azure-api.net/api/datasets/stibmivb/rt/WaitingTimes/?limit=1": (
+                    401,
+                    {"error": "unauthorized"},
+                )
+            }
+        ),
     )
 
-    caplog.clear()
-    aioclient_mock.post("https://jsonplaceholder.typicode.com/posts/2", exc=Exception)
-    assert (
-        await api.api_wrapper("post", "https://jsonplaceholder.typicode.com/posts/2")
-        is None
-    )
-    assert (
-        len(caplog.record_tuples) == 1
-        and "Something really wrong happened!" in caplog.record_tuples[0][2]
+    with pytest.raises(StibMivbAuthError):
+        await api.async_get_data()
+
+
+async def test_api_timeout_error(caplog):
+    """Test API timeout handling."""
+
+    async def _handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.TimeoutException("timeout", request=request)
+
+    api = StibMivbApiClient("test_api_key", transport=httpx.MockTransport(_handler))
+
+    with pytest.raises(StibMivbApiError):
+        await api.async_get_data()
+
+    assert any(
+        "Timeout fetching information" in message
+        for _, _, message in caplog.record_tuples
     )
 
-    caplog.clear()
-    aioclient_mock.post("https://jsonplaceholder.typicode.com/posts/3", exc=TypeError)
-    assert (
-        await api.api_wrapper("post", "https://jsonplaceholder.typicode.com/posts/3")
-        is None
-    )
-    assert (
-        len(caplog.record_tuples) == 1
-        and "Error parsing information from" in caplog.record_tuples[0][2]
-    )
+
+async def test_api_http_error():
+    """Test API HTTP error handling."""
+
+    async def _handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("connection failed", request=request)
+
+    api = StibMivbApiClient("test_api_key", transport=httpx.MockTransport(_handler))
+
+    with pytest.raises(StibMivbApiError):
+        await api.async_get_data()

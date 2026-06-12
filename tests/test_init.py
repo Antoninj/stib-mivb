@@ -1,11 +1,18 @@
 """Test STIB-MIVB setup process."""
 
-from homeassistant.config_entries import ConfigEntryState
+from unittest.mock import AsyncMock, Mock, patch
+
+import pytest
+from homeassistant.config_entries import ConfigEntryAuthFailed, ConfigEntryState
+from homeassistant.helpers.update_coordinator import UpdateFailed
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.stib_mivb import (
     StibMivbDataUpdateCoordinator,
+    async_reload_entry,
+    async_setup_entry,
 )
+from custom_components.stib_mivb.api import StibMivbApiError, StibMivbAuthError
 from custom_components.stib_mivb.const import DOMAIN
 
 from .const import MOCK_CONFIG
@@ -56,3 +63,41 @@ async def test_setup_entry_exception(hass, error_on_get_data):
     # an error.
     assert not await hass.config_entries.async_setup(config_entry.entry_id)
     assert config_entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_setup_entry_auth_failure(hass):
+    """Test ConfigEntryAuthFailed when the API key is rejected."""
+    config_entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG, entry_id="test")
+    config_entry.add_to_hass(hass)
+
+    with patch(
+        "custom_components.stib_mivb.StibMivbApiClient.async_get_data",
+        side_effect=StibMivbAuthError("auth"),
+    ):
+        with pytest.raises(ConfigEntryAuthFailed):
+            await async_setup_entry(hass, config_entry)
+
+
+async def test_coordinator_update_errors(hass):
+    """Test coordinator update error handling."""
+    api_client = Mock()
+    api_client.async_get_data = AsyncMock(side_effect=StibMivbAuthError("auth"))
+    coordinator = StibMivbDataUpdateCoordinator(hass, client=api_client)
+
+    with pytest.raises(StibMivbAuthError):
+        await coordinator._async_update_data()
+
+    api_client.async_get_data = AsyncMock(side_effect=StibMivbApiError("error"))
+    coordinator = StibMivbDataUpdateCoordinator(hass, client=api_client)
+
+    with pytest.raises(UpdateFailed):
+        await coordinator._async_update_data()
+
+
+async def test_async_reload_entry(hass, bypass_get_data):
+    """Test the explicit reload helper."""
+    config_entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG, entry_id="test")
+    config_entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await async_reload_entry(hass, config_entry)

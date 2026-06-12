@@ -1,0 +1,169 @@
+openapi: 3.0.1
+info:
+  title: STIB-MIVB Open Data
+  description: STIB-MIVB datasets exposed by the Belgian Mobility open-data API.
+  version: "1.0"
+servers:
+  - url: https://api-management-opendata-production.azure-api.net/api/datasets/stibmivb
+components:
+  securitySchemes:
+    apiKeyHeader:
+      type: apiKey
+      name: bmc-partner-key
+      in: header
+  parameters:
+    Select:
+      name: select
+      in: query
+      description: ODSQL-inspired SELECT clause.
+      schema:
+        type: string
+    Where:
+      name: where
+      in: query
+      description: ODSQL-inspired WHERE clause.
+      schema:
+        type: string
+    GroupBy:
+      name: group_by
+      in: query
+      description: ODSQL-inspired GROUP BY clause.
+      schema:
+        type: string
+    OrderBy:
+      name: order_by
+      in: query
+      description: ODSQL-inspired ORDER BY clause.
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      description: Maximum number of records to return.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 1000
+    Offset:
+      name: offset
+      in: query
+      description: Number of records to skip.
+      schema:
+        type: integer
+        minimum: 0
+  schemas:
+    DatasetResponse:
+      type: object
+      required:
+        - results
+        - total_count
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        total_count:
+          type: integer
+        parameters:
+          type: object
+          additionalProperties: true
+        metadata:
+          type: object
+          additionalProperties: true
+security:
+  - apiKeyHeader: []
+paths:
+  /rt/WaitingTimes/:
+    get:
+      tags:
+        - dataset-rt
+      operationId: get_waiting_times
+      summary: Waiting times for the next vehicles for all stops.
+      parameters:
+        - $ref: "#/components/parameters/Select"
+        - $ref: "#/components/parameters/Where"
+        - $ref: "#/components/parameters/GroupBy"
+        - $ref: "#/components/parameters/OrderBy"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Dataset response.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetResponse"
+  /rt/TravellersInformation/:
+    get:
+      tags:
+        - dataset-rt
+      operationId: get_travellers_information
+      summary: Messages for all stops and lines.
+      parameters:
+        - $ref: "#/components/parameters/Select"
+        - $ref: "#/components/parameters/Where"
+        - $ref: "#/components/parameters/GroupBy"
+        - $ref: "#/components/parameters/OrderBy"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Dataset response.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetResponse"
+  /static/StopDetails/:
+    get:
+      tags:
+        - dataset-static
+      operationId: get_stop_details
+      summary: All stops on the network.
+      parameters:
+        - $ref: "#/components/parameters/Select"
+        - $ref: "#/components/parameters/Where"
+        - $ref: "#/components/parameters/GroupBy"
+        - $ref: "#/components/parameters/OrderBy"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Dataset response.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetResponse"
+  /static/stopsByLine/:
+    get:
+      tags:
+        - dataset-static
+      operationId: get_stops_by_line
+      summary: Consecutive stops for a line at a time.
+      parameters:
+        - $ref: "#/components/parameters/Select"
+        - $ref: "#/components/parameters/Where"
+        - $ref: "#/components/parameters/GroupBy"
+        - $ref: "#/components/parameters/OrderBy"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Dataset response.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetResponse"
+  /static/shape-files/:
+    get:
+      tags:
+        - dataset-static
+      operationId: get_shape_files
+      summary: Static shape-files metadata.
+      responses:
+        "200":
+          description: Dataset response.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetResponse"

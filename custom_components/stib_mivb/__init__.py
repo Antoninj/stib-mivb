@@ -12,14 +12,13 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import StibMivbApiClient
-from .const import CONF_PASSWORD, CONF_USERNAME, DOMAIN, PLATFORMS, STARTUP_MESSAGE
+from .api import StibMivbApiClient, StibMivbApiError, StibMivbAuthError
+from .const import CONF_API_KEY, DOMAIN, PLATFORMS, STARTUP_MESSAGE
 
 SCAN_INTERVAL = timedelta(seconds=30)
 
@@ -39,11 +38,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
         hass.data.setdefault(DOMAIN, {})
         _LOGGER.info(STARTUP_MESSAGE)
 
-    username = str(entry.data[CONF_USERNAME])
-    password = str(entry.data[CONF_PASSWORD])
+    api_key = str(entry.data[CONF_API_KEY])
 
-    session = async_get_clientsession(hass)
-    client = StibMivbApiClient(username, password, session)
+    client = StibMivbApiClient(api_key)
+
+    try:
+        await client.async_get_data()
+    except StibMivbAuthError as exception:
+        raise ConfigEntryAuthFailed from exception
+    except StibMivbApiError as exception:
+        raise ConfigEntryNotReady from exception
 
     coordinator = StibMivbDataUpdateCoordinator(hass, client=client)
     await coordinator.async_refresh()
@@ -81,6 +85,10 @@ class StibMivbDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any] | None]
         """Update data via library."""
         try:
             return await self.api.async_get_data()
+        except StibMivbAuthError:
+            raise
+        except StibMivbApiError as exception:
+            raise UpdateFailed() from exception
         except Exception as exception:
             raise UpdateFailed() from exception
 
