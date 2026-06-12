@@ -1,6 +1,6 @@
 {
   "name": "STIB-MIVB",
-  "hacs": "1.6.0",
-  "homeassistant": "0.118.0",
+  "hacs": "2.0.5",
+  "homeassistant": "2026.6.0",
   "country": ["BE"]
 }

@@ -1,9 +1,14 @@
 """Switch platform for STIB-MIVB."""
 
+from typing import TYPE_CHECKING, cast
+
 from homeassistant.components.switch import SwitchEntity
 
 from .const import DEFAULT_NAME, DOMAIN, ICON, SWITCH
 from .entity import StibMivbEntity
+
+if TYPE_CHECKING:
+    from . import StibMivbDataUpdateCoordinator
 
 
 async def async_setup_entry(hass, entry, async_add_devices):
@@ -17,12 +22,14 @@ class StibMivbBinarySwitch(StibMivbEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs):  # pylint: disable=unused-argument
         """Turn on the switch."""
-        await self.coordinator.api.async_set_title("bar")
+        coordinator = cast("StibMivbDataUpdateCoordinator", self.coordinator)
+        await coordinator.api.async_set_title("bar")
         await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self, **kwargs):  # pylint: disable=unused-argument
         """Turn off the switch."""
-        await self.coordinator.api.async_set_title("foo")
+        coordinator = cast("StibMivbDataUpdateCoordinator", self.coordinator)
+        await coordinator.api.async_set_title("foo")
         await self.coordinator.async_request_refresh()
 
     @property
