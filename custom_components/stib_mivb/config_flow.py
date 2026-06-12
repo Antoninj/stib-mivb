@@ -1,9 +1,9 @@
 """Adds config flow for STIB-MIVB."""
 
+import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
-import voluptuous as vol
 
 from .api import StibMivbApiClient
 from .const import CONF_PASSWORD, CONF_USERNAME, DOMAIN, PLATFORMS
@@ -44,8 +44,8 @@ class StibMivbFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
     @staticmethod
     @callback
-    def async_get_options_flow(config_entry):
-        return StibMivbOptionsFlowHandler(config_entry)
+    def async_get_options_flow(config_entry):  # pylint: disable=unused-argument
+        return StibMivbOptionsFlowHandler()
 
     async def _show_config_form(self, user_input):  # pylint: disable=unused-argument
         """Show the configuration form to edit location data."""
@@ -72,33 +72,26 @@ class StibMivbFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 class StibMivbOptionsFlowHandler(config_entries.OptionsFlow):
     """Config flow options handler for stib_mivb."""
 
-    def __init__(self, config_entry):
-        """Initialize HACS options flow."""
-        self.config_entry = config_entry
-        self.options = dict(config_entry.options)
-
     async def async_step_init(self, user_input=None):  # pylint: disable=unused-argument
         """Manage the options."""
         return await self.async_step_user()
 
     async def async_step_user(self, user_input=None):
         """Handle a flow initialized by the user."""
+        options = dict(self.config_entry.options)
+
         if user_input is not None:
-            self.options.update(user_input)
-            return await self._update_options()
+            options.update(user_input)
+            return self.async_create_entry(
+                title=self.config_entry.data.get(CONF_USERNAME), data=options
+            )
 
         return self.async_show_form(
             step_id="user",
             data_schema=vol.Schema(
                 {
-                    vol.Required(x, default=self.options.get(x, True)): bool
+                    vol.Required(x, default=options.get(x, True)): bool
                     for x in sorted(PLATFORMS)
                 }
             ),
-        )
-
-    async def _update_options(self):
-        """Update config entry options."""
-        return self.async_create_entry(
-            title=self.config_entry.data.get(CONF_USERNAME), data=self.options
         )

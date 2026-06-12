@@ -3,9 +3,9 @@
 import asyncio
 import logging
 import socket
+from typing import Any
 
 import aiohttp
-import async_timeout
 
 TIMEOUT = 10
 
@@ -24,7 +24,7 @@ class StibMivbApiClient:
         self._password = password
         self._session = session
 
-    async def async_get_data(self) -> dict:
+    async def async_get_data(self) -> dict[str, Any] | None:
         """Get data from the API."""
         url = "https://jsonplaceholder.typicode.com/posts/1"
         return await self.api_wrapper("get", url)
@@ -36,10 +36,10 @@ class StibMivbApiClient:
 
     async def api_wrapper(
         self, method: str, url: str, data: dict = {}, headers: dict = {}
-    ) -> dict:
+    ) -> dict[str, Any] | None:
         """Get information from the API."""
         try:
-            async with async_timeout.timeout(TIMEOUT):
+            async with asyncio.timeout(TIMEOUT):
                 if method == "get":
                     response = await self._session.get(url, headers=headers)
                     return await response.json()

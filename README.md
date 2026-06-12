@@ -1,65 +1,32 @@
 # STIB-MIVB
 
-[![GitHub Release][releases-shield]][releases]
-[![GitHub Activity][commits-shield]][commits]
 [![License][license-shield]](LICENSE)
-
 [![pre-commit][pre-commit-shield]][pre-commit]
-[![Black][black-shield]][black]
-
+[![Ruff][ruff-shield]][ruff]
 [![hacs][hacsbadge]][hacs]
 [![Project Maintenance][maintenance-shield]][user_profile]
-[![BuyMeCoffee][buymecoffeebadge]][buymecoffee]
 
-[![Discord][discord-shield]][discord]
-[![Community Forum][forum-shield]][forum]
+Custom Home Assistant integration for STIB-MIVB transit data.
 
+This repository is still in early development. The current codebase is being cleaned up before the first real integration behavior is implemented.
 
-**This component will set up the following platforms.**
+## Development
 
-| Platform        | Description                         |
-| --------------- | ----------------------------------- |
-| `binary_sensor` | Show something `True` or `False`.   |
-| `sensor`        | Show info from STIB-MIVB API.       |
-| `switch`        | Switch something `True` or `False`. |
+This project uses [uv](https://docs.astral.sh/uv/) for local dependency management.
 
-![example][exampleimg]
-
-## Installation
-
-1. Using the tool of choice open the directory (folder) for your HA configuration (where you find `configuration.yaml`).
-2. If you do not have a `custom_components` directory (folder) there, you need to create it.
-3. In the `custom_components` directory (folder) create a new folder called `stib_mivb`.
-4. Download _all_ the files from the `custom_components/stib_mivb/` directory (folder) in this repository.
-5. Place the files you downloaded in the new directory (folder) you created.
-6. Restart Home Assistant
-7. In the HA UI go to "Configuration" -> "Integrations" click "+" and search for "STIB-MIVB"
-
-Using your HA configuration directory (folder) as a starting point you should now also have this:
-
-```text
-custom_components/stib_mivb/translations/en.json
-custom_components/stib_mivb/translations/fr.json
-custom_components/stib_mivb/translations/nb.json
-custom_components/stib_mivb/translations/sensor.en.json
-custom_components/stib_mivb/translations/sensor.fr.json
-custom_components/stib_mivb/translations/sensor.nb.json
-custom_components/stib_mivb/translations/sensor.nb.json
-custom_components/stib_mivb/__init__.py
-custom_components/stib_mivb/api.py
-custom_components/stib_mivb/binary_sensor.py
-custom_components/stib_mivb/config_flow.py
-custom_components/stib_mivb/const.py
-custom_components/stib_mivb/manifest.json
-custom_components/stib_mivb/sensor.py
-custom_components/stib_mivb/switch.py
+```bash
+uv sync
+uv run pre-commit run --all-files
+uv run pytest
 ```
 
-## Configuration is done in the UI
+## HACS
 
-<!---->
+The repository is structured as a HACS custom integration under `custom_components/stib_mivb`.
 
-## Contributions are welcome!
+The integration is not ready for general use yet.
+
+## Contributing
 
 If you want to contribute to this please read the [Contribution guidelines](CONTRIBUTING.md)
 
@@ -67,28 +34,14 @@ If you want to contribute to this please read the [Contribution guidelines](CONT
 
 This project was generated from [@oncleben31](https://github.com/oncleben31)'s [Home Assistant Custom Component Cookiecutter](https://github.com/oncleben31/cookiecutter-homeassistant-custom-component) template.
 
-Code template was mainly taken from [@Ludeeus](https://github.com/ludeeus)'s [integration_blueprint][integration_blueprint] template
-
 ---
 
-[integration_blueprint]: https://github.com/custom-components/integration_blueprint
-[black]: https://github.com/psf/black
-[black-shield]: https://img.shields.io/badge/code%20style-black-000000.svg?style=for-the-badge
-[buymecoffee]: https://www.buymeacoffee.com/antoninj
-[buymecoffeebadge]: https://img.shields.io/badge/buy%20me%20a%20coffee-donate-yellow.svg?style=for-the-badge
-[commits-shield]: https://img.shields.io/github/commit-activity/y/antoninj/stib-mivb.svg?style=for-the-badge
-[commits]: https://github.com/antoninj/stib-mivb/commits/master
 [hacs]: https://hacs.xyz
 [hacsbadge]: https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge
-[discord]: https://discord.gg/Qa5fW2R
-[discord-shield]: https://img.shields.io/discord/330944238910963714.svg?style=for-the-badge
-[exampleimg]: example.png
-[forum-shield]: https://img.shields.io/badge/community-forum-brightgreen.svg?style=for-the-badge
-[forum]: https://community.home-assistant.io/
 [license-shield]: https://img.shields.io/github/license/antoninj/stib-mivb.svg?style=for-the-badge
 [maintenance-shield]: https://img.shields.io/badge/maintainer-%40antoninj-blue.svg?style=for-the-badge
 [pre-commit]: https://github.com/pre-commit/pre-commit
 [pre-commit-shield]: https://img.shields.io/badge/pre--commit-enabled-brightgreen?style=for-the-badge
-[releases-shield]: https://img.shields.io/github/release/antoninj/stib-mivb.svg?style=for-the-badge
-[releases]: https://github.com/antoninj/stib-mivb/releases
+[ruff]: https://github.com/astral-sh/ruff
+[ruff-shield]: https://img.shields.io/badge/lint%20%26%20format-ruff-46a7f5.svg?style=for-the-badge
 [user_profile]: https://github.com/antoninj
