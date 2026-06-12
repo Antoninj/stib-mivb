@@ -26,14 +26,29 @@ def skip_notifications_fixture():
         yield
 
 
-# This fixture, when used, will result in calls to async_get_data to return None. To have the call
-# return a value, we would add the `return_value=<VALUE_TO_RETURN>` parameter to the patch call.
+# This fixture, when used, will result in calls to async_get_data returning a successful payload.
 @pytest.fixture(name="bypass_get_data")
 def bypass_get_data_fixture():
     """Skip calls to get data from API."""
     with patch(
         "custom_components.stib_mivb.StibMivbApiClient.async_get_data",
-        return_value={"body": "test", "id": 1, "title": "foo"},
+        return_value={
+            "results": [{"stop_name": "Central Station", "waiting_time": 5}],
+            "total_count": 1,
+        },
+    ):
+        yield
+
+
+# In this fixture, we are forcing calls to async_get_data to raise an auth error.
+@pytest.fixture(name="error_on_auth")
+def error_on_auth_fixture():
+    """Simulate auth failure when retrieving data from API."""
+    from custom_components.stib_mivb.api import StibMivbAuthError
+
+    with patch(
+        "custom_components.stib_mivb.StibMivbApiClient.async_get_data",
+        side_effect=StibMivbAuthError("auth"),
     ):
         yield
 
@@ -43,8 +58,10 @@ def bypass_get_data_fixture():
 @pytest.fixture(name="error_on_get_data")
 def error_get_data_fixture():
     """Simulate error when retrieving data from API."""
+    from custom_components.stib_mivb.api import StibMivbApiError
+
     with patch(
         "custom_components.stib_mivb.StibMivbApiClient.async_get_data",
-        side_effect=Exception,
+        side_effect=StibMivbApiError("error"),
     ):
         yield

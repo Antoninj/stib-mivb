@@ -3,15 +3,15 @@
     "step": {
       "user": {
         "title": "STIB-MIVB",
-        "description": "Set up STIB-MIVB.",
+        "description": "Set up STIB-MIVB with your Belgian Mobility API key.",
         "data": {
-          "username": "Username",
-          "password": "Password"
+          "api_key": "API key"
         }
       }
     },
     "error": {
-      "auth": "Username/Password is wrong."
+      "auth": "API key is invalid.",
+      "cannot_connect": "Unable to connect to the Belgian Mobility API."
     },
     "abort": {
       "single_instance_allowed": "Only a single instance is allowed."

@@ -10,6 +10,8 @@
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/antoninj/stib-mivb/issues",
-  "requirements": [],
+  "requirements": [
+    "httpx>=0.28.0"
+  ],
   "version": "0.1.0"
 }
