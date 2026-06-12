@@ -1,0 +1,7 @@
+__pycache__
+pythonenv*
+.coverage
+venv
+.venv
+.idea
+node_modules
