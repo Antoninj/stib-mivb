@@ -31,7 +31,6 @@
   "issues": {
     "invalid_api_key": {
       "title": "Clé API STIB-MIVB rejetée",
-      "description": "L'API Belgian Mobility a rejeté la clé API configurée pour {entry_title}. Sélectionnez la réparation pour mettre à jour la clé API.",
       "fix_flow": {
         "step": {
           "init": {
