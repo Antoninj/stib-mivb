@@ -56,10 +56,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
     coordinator = StibMivbDataUpdateCoordinator(hass, entry=entry, client=client)
     hass.data[DOMAIN][entry.entry_id] = coordinator
     async_setup_services(hass)
+    await coordinator.async_refresh()
 
-    platforms = [
-        platform for platform in PLATFORMS if entry.options.get(platform, True)
-    ]
+    platforms = PLATFORMS if coordinator.monitors else []
     coordinator.platforms.extend(platforms)
     await hass.config_entries.async_forward_entry_setups(entry, platforms)
 

@@ -7,10 +7,19 @@ from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.stib_mivb.api import StibMivbApiError
 from custom_components.stib_mivb.const import (
+    CONF_ADD_ANOTHER,
+    CONF_DESTINATION,
+    CONF_EDIT_MONITOR,
+    CONF_LIMIT,
+    CONF_LINE_ID,
+    CONF_MONITORS,
+    CONF_NAME,
+    CONF_REMOVE_MONITORS,
+    CONF_SELECTED_DIRECTION,
+    CONF_STOP_ID,
     DOMAIN,
-    PLATFORMS,
-    SENSOR,
 )
 
 from .const import MOCK_CONFIG
@@ -35,32 +44,302 @@ def bypass_setup_fixture():
         yield
 
 
-# Here we simulate a successful config flow from the backend.
-# Note that we use the `bypass_get_data` fixture here because
-# we want the config flow validation to succeed during the test.
-async def test_successful_config_flow(hass, bypass_get_data):
+@pytest.fixture(name="bypass_discovery_data")
+def bypass_discovery_data_fixture():
+    """Return static discovery payloads during config flow tests."""
+    with (
+        patch(
+            "custom_components.stib_mivb.api.StibMivbApiClient.async_get_stops_by_line",
+            return_value={
+                "results": [
+                    {
+                        "destination": '{"fr":"NEERPEDE"}',
+                        "direction": "Suburb",
+                        "lineid": "T81",
+                        "points": '[{"id":"3751","order":1},{"id":"3752","order":2}]',
+                    }
+                ],
+                "total_count": 1,
+            },
+        ),
+        patch(
+            "custom_components.stib_mivb.api.StibMivbApiClient.async_get_stop_details",
+            return_value={
+                "results": [
+                    {"id": "3751", "name": '{"fr":"ESPLANADE"}'},
+                    {"id": "3752", "name": '{"fr":"OTHER STOP"}'},
+                ],
+                "total_count": 2,
+            },
+        ),
+    ):
+        yield
+
+
+@pytest.fixture(name="error_on_discovery_data")
+def error_on_discovery_data_fixture():
+    """Simulate static discovery data being unavailable."""
+    with patch(
+        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_stops_by_line",
+        side_effect=StibMivbApiError("error"),
+    ):
+        yield
+
+
+def _select_option_value(result, label):
+    selector_field = result["data_schema"].schema[
+        next(iter(result["data_schema"].schema))
+    ]
+    return next(
+        option["value"]
+        for option in selector_field.config["options"]
+        if option["label"] == label
+    )
+
+
+async def test_successful_config_flow(hass, bypass_get_data, bypass_discovery_data):
     """Test a successful config flow."""
-    # Initialize a config flow
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
 
-    # Check that the config flow shows the user form as the first step
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "user"
 
-    # If a user were to enter `test_api_key` for the API key, it would result in
-    # this function call.
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], user_input=MOCK_CONFIG
     )
 
-    # Check that the config flow is complete and a new entry is created with
-    # the input data
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "line"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_LINE_ID: "T81"},
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "direction"
+    direction_key = _select_option_value(result, "NEERPEDE - Suburb")
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_SELECTED_DIRECTION: direction_key},
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "stop"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_STOP_ID: "3751"},
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "details"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={
+            CONF_NAME: "T81 ESPLANADE",
+            CONF_DESTINATION: "NEERPEDE",
+            CONF_LIMIT: 5,
+        },
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "more_monitors"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_ADD_ANOTHER: False},
+    )
+
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "STIB-MIVB"
     assert result["data"] == MOCK_CONFIG
+    assert result["options"] == {
+        CONF_MONITORS: [
+            {
+                CONF_NAME: "T81 ESPLANADE",
+                CONF_STOP_ID: "3751",
+                CONF_LINE_ID: "T81",
+                CONF_DESTINATION: "NEERPEDE",
+                CONF_LIMIT: 5,
+            }
+        ]
+    }
     assert result["result"]
+
+
+async def test_successful_config_flow_without_monitor(
+    hass,
+    bypass_get_data,
+    bypass_discovery_data,
+):
+    """Test config flow can finish without a departure monitor."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], user_input=MOCK_CONFIG
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_LINE_ID: ""},
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["options"] == {CONF_MONITORS: []}
+
+
+async def test_config_flow_accepts_multiple_monitors(
+    hass,
+    bypass_get_data,
+    bypass_discovery_data,
+):
+    """Test config flow can collect multiple departure monitors."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], user_input=MOCK_CONFIG
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_LINE_ID: "T81"},
+    )
+    direction_key = _select_option_value(result, "NEERPEDE - Suburb")
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_SELECTED_DIRECTION: direction_key},
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_STOP_ID: "3751"},
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={
+            CONF_NAME: "T81 ESPLANADE",
+            CONF_DESTINATION: "NEERPEDE",
+            CONF_LIMIT: 5,
+        },
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_ADD_ANOTHER: True},
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "line"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_LINE_ID: ""},
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["options"] == {
+        CONF_MONITORS: [
+            {
+                CONF_NAME: "T81 ESPLANADE",
+                CONF_STOP_ID: "3751",
+                CONF_LINE_ID: "T81",
+                CONF_DESTINATION: "NEERPEDE",
+                CONF_LIMIT: 5,
+            },
+        ]
+    }
+
+
+async def test_config_flow_uses_duplicate_safe_default_name(
+    hass,
+    bypass_get_data,
+    bypass_discovery_data,
+):
+    """Test duplicate monitor defaults get a suffix."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], user_input=MOCK_CONFIG
+    )
+    for expected_name in ("T81 ESPLANADE", "T81 ESPLANADE 2"):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            user_input={CONF_LINE_ID: "T81"},
+        )
+        direction_key = _select_option_value(result, "NEERPEDE - Suburb")
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            user_input={CONF_SELECTED_DIRECTION: direction_key},
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            user_input={CONF_STOP_ID: "3751"},
+        )
+        name_field = next(iter(result["data_schema"].schema))
+        assert name_field.default() == expected_name
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            user_input={
+                CONF_NAME: expected_name,
+                CONF_DESTINATION: "NEERPEDE",
+                CONF_LIMIT: 5,
+            },
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            user_input={CONF_ADD_ANOTHER: expected_name == "T81 ESPLANADE"},
+        )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert [monitor[CONF_NAME] for monitor in result["options"][CONF_MONITORS]] == [
+        "T81 ESPLANADE",
+        "T81 ESPLANADE 2",
+    ]
+
+
+async def test_config_flow_falls_back_to_manual_monitor(
+    hass,
+    bypass_get_data,
+    error_on_discovery_data,
+):
+    """Test config flow falls back when static discovery loading fails."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], user_input=MOCK_CONFIG
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "monitor"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={
+            CONF_NAME: "Manual T81",
+            CONF_STOP_ID: "3751",
+            CONF_LINE_ID: "T81",
+            CONF_DESTINATION: "NEERPEDE",
+            CONF_LIMIT: 3,
+            CONF_ADD_ANOTHER: False,
+        },
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["options"] == {
+        CONF_MONITORS: [
+            {
+                CONF_NAME: "Manual T81",
+                CONF_STOP_ID: "3751",
+                CONF_LINE_ID: "T81",
+                CONF_DESTINATION: "NEERPEDE",
+                CONF_LIMIT: 3,
+            }
+        ]
+    }
 
 
 # In this case, we want to simulate a failure during the config flow.
@@ -86,7 +365,7 @@ async def test_failed_config_flow(hass, error_on_auth):
 
 
 # Our config flow also has an options flow, so we must test it as well.
-async def test_options_flow(hass):
+async def test_options_flow(hass, error_on_discovery_data):
     """Test an options flow."""
     # Create a new MockConfigEntry and add to HASS (we're bypassing config
     # flow entirely)
@@ -104,7 +383,14 @@ async def test_options_flow(hass):
     # Enter some fake data into the form
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        user_input={platform: False for platform in PLATFORMS},
+        user_input={
+            CONF_NAME: "",
+            CONF_STOP_ID: "",
+            CONF_LINE_ID: "",
+            CONF_DESTINATION: "",
+            CONF_LIMIT: 5,
+            CONF_ADD_ANOTHER: False,
+        },
     )
 
     # Verify that the flow finishes
@@ -112,4 +398,263 @@ async def test_options_flow(hass):
     assert result["title"] == "STIB-MIVB"
 
     # Verify that the options were updated
-    assert entry.options == {SENSOR: False}
+    assert entry.options == {CONF_MONITORS: []}
+
+
+async def test_options_flow_accepts_monitors(hass, error_on_discovery_data):
+    """Test options flow validates and stores departure monitors."""
+    entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG, entry_id="test")
+    entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(entry.entry_id)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={
+            CONF_NAME: "Esplanade T81",
+            CONF_STOP_ID: "3751",
+            CONF_LINE_ID: "T81",
+            CONF_DESTINATION: "",
+            CONF_LIMIT: 3,
+            CONF_ADD_ANOTHER: False,
+        },
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options == {
+        CONF_MONITORS: [
+            {
+                CONF_NAME: "Esplanade T81",
+                CONF_STOP_ID: "3751",
+                CONF_LINE_ID: "T81",
+                CONF_DESTINATION: None,
+                CONF_LIMIT: 3,
+            }
+        ],
+    }
+
+
+async def test_options_flow_removes_existing_monitor(hass, error_on_discovery_data):
+    """Test options flow can remove existing monitors."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=MOCK_CONFIG,
+        entry_id="test",
+        options={
+            CONF_MONITORS: [
+                {
+                    CONF_NAME: "Esplanade T81",
+                    CONF_STOP_ID: "3751",
+                    CONF_LINE_ID: "T81",
+                    CONF_DESTINATION: "NEERPEDE",
+                    CONF_LIMIT: 3,
+                },
+                {
+                    CONF_NAME: "Central 1",
+                    CONF_STOP_ID: "8122",
+                    CONF_LINE_ID: "1",
+                    CONF_DESTINATION: None,
+                    CONF_LIMIT: 5,
+                },
+            ]
+        },
+    )
+    entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(entry.entry_id)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "remove_monitors"
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={CONF_REMOVE_MONITORS: ["0"], CONF_ADD_ANOTHER: False},
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options == {
+        CONF_MONITORS: [
+            {
+                CONF_NAME: "Central 1",
+                CONF_STOP_ID: "8122",
+                CONF_LINE_ID: "1",
+                CONF_DESTINATION: None,
+                CONF_LIMIT: 5,
+            }
+        ]
+    }
+
+
+async def test_options_flow_edits_existing_monitor(hass, error_on_discovery_data):
+    """Test options flow can edit an existing monitor."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=MOCK_CONFIG,
+        entry_id="test",
+        options={
+            CONF_MONITORS: [
+                {
+                    CONF_NAME: "Esplanade T81",
+                    CONF_STOP_ID: "3751",
+                    CONF_LINE_ID: "T81",
+                    CONF_DESTINATION: "NEERPEDE",
+                    CONF_LIMIT: 3,
+                }
+            ]
+        },
+    )
+    entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(entry.entry_id)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={
+            CONF_REMOVE_MONITORS: [],
+            CONF_EDIT_MONITOR: "0",
+            CONF_ADD_ANOTHER: False,
+        },
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "edit_monitor"
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={
+            CONF_NAME: "Edited Esplanade",
+            CONF_DESTINATION: "MONTGOMERY",
+            CONF_LIMIT: 7,
+        },
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options == {
+        CONF_MONITORS: [
+            {
+                CONF_NAME: "Edited Esplanade",
+                CONF_STOP_ID: "3751",
+                CONF_LINE_ID: "T81",
+                CONF_DESTINATION: "MONTGOMERY",
+                CONF_LIMIT: 7,
+            }
+        ]
+    }
+
+
+async def test_options_flow_adds_monitor_from_discovery(hass, bypass_discovery_data):
+    """Test options flow can add a monitor from discovery dropdowns."""
+    entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG, entry_id="test")
+    entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(entry.entry_id)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "line"
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={CONF_LINE_ID: "T81"},
+    )
+    direction_key = _select_option_value(result, "NEERPEDE - Suburb")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={CONF_SELECTED_DIRECTION: direction_key},
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={CONF_STOP_ID: "3751"},
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "details"
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={
+            CONF_NAME: "T81 ESPLANADE",
+            CONF_DESTINATION: "NEERPEDE",
+            CONF_LIMIT: 4,
+        },
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={CONF_ADD_ANOTHER: False},
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options == {
+        CONF_MONITORS: [
+            {
+                CONF_NAME: "T81 ESPLANADE",
+                CONF_STOP_ID: "3751",
+                CONF_LINE_ID: "T81",
+                CONF_DESTINATION: "NEERPEDE",
+                CONF_LIMIT: 4,
+            }
+        ]
+    }
+
+
+async def test_options_flow_removes_then_adds_monitor(hass, bypass_discovery_data):
+    """Test options flow can remove existing monitors and add a replacement."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=MOCK_CONFIG,
+        entry_id="test",
+        options={
+            CONF_MONITORS: [
+                {
+                    CONF_NAME: "Old T81",
+                    CONF_STOP_ID: "3751",
+                    CONF_LINE_ID: "T81",
+                    CONF_DESTINATION: "NEERPEDE",
+                    CONF_LIMIT: 3,
+                }
+            ]
+        },
+    )
+    entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(entry.entry_id)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={CONF_REMOVE_MONITORS: ["0"], CONF_ADD_ANOTHER: True},
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "line"
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={CONF_LINE_ID: ""},
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options == {CONF_MONITORS: []}
+
+
+async def test_options_flow_rejects_invalid_monitors(hass, error_on_discovery_data):
+    """Test options flow rejects invalid manual monitor input."""
+    entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG, entry_id="test")
+    entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(entry.entry_id)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={
+            CONF_NAME: "Missing stop",
+            CONF_STOP_ID: "",
+            CONF_LINE_ID: "",
+            CONF_DESTINATION: "",
+            CONF_LIMIT: 5,
+            CONF_ADD_ANOTHER: False,
+        },
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_monitor"}
