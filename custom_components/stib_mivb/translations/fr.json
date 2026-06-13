@@ -27,5 +27,25 @@
         }
       }
     }
+  },
+  "issues": {
+    "invalid_api_key": {
+      "title": "Clé API STIB-MIVB rejetée",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Mettre à jour la clé API STIB-MIVB",
+            "description": "Saisissez une clé API Belgian Mobility valide pour {entry_title}.",
+            "data": {
+              "api_key": "Clé API"
+            }
+          }
+        },
+        "error": {
+          "auth": "La clé API est invalide.",
+          "cannot_connect": "Impossible de se connecter à l'API Belgian Mobility."
+        }
+      }
+    }
   }
 }

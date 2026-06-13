@@ -17,6 +17,10 @@ from homeassistant.helpers.typing import ConfigType
 from .api import StibMivbApiClient, StibMivbApiError, StibMivbAuthError
 from .const import CONF_API_KEY, DOMAIN, PLATFORMS, STARTUP_MESSAGE
 from .coordinator import StibMivbDataUpdateCoordinator
+from .repairs import (
+    async_create_invalid_api_key_issue,
+    async_delete_invalid_api_key_issue,
+)
 from .services import async_setup_services, async_unload_services
 
 _LOGGER: logging.Logger = logging.getLogger(__package__)
@@ -42,11 +46,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
     try:
         await client.async_get_data()
     except StibMivbAuthError as exception:
+        async_create_invalid_api_key_issue(hass, entry)
         raise ConfigEntryAuthFailed from exception
     except StibMivbApiError as exception:
         raise ConfigEntryNotReady from exception
 
-    coordinator = StibMivbDataUpdateCoordinator(hass, client=client)
+    async_delete_invalid_api_key_issue(hass, entry)
+
+    coordinator = StibMivbDataUpdateCoordinator(hass, entry=entry, client=client)
     hass.data[DOMAIN][entry.entry_id] = coordinator
     async_setup_services(hass)
 
