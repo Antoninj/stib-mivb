@@ -26,7 +26,11 @@ from .const import (
     SERVICE_GET_STOPS_BY_LINE,
     SERVICE_GET_WAITING_TIMES,
 )
-from .models import parse_stops, parse_stops_by_line, parse_waiting_times
+from .parsers import parse_stops, parse_stops_by_line, parse_waiting_times
+from .repairs import (
+    async_create_invalid_api_key_issue,
+    async_delete_invalid_api_key_issue,
+)
 
 DEFAULT_LIMIT = 5
 MAX_LIMIT = 50
@@ -116,12 +120,14 @@ async def _async_get_waiting_times(call: ServiceCall) -> ServiceResponse:
             limit=limit,
         )
     except StibMivbAuthError as exception:
+        async_create_invalid_api_key_issue(call.hass, coordinator.entry)
         raise HomeAssistantError("The configured API key was rejected.") from exception
     except StibMivbApiError as exception:
         raise HomeAssistantError(
             "Could not fetch STIB-MIVB waiting times."
         ) from exception
 
+    async_delete_invalid_api_key_issue(call.hass, coordinator.entry)
     departures = parse_waiting_times(payload)
     if destination:
         departures = [
@@ -134,7 +140,9 @@ async def _async_get_waiting_times(call: ServiceCall) -> ServiceResponse:
     return cast(
         ServiceResponse,
         {
-            "departures": [departure.as_dict() for departure in departures[:limit]],
+            "departures": [
+                departure.model_dump(mode="json") for departure in departures[:limit]
+            ],
             "total_count": payload["total_count"],
         },
     )
@@ -153,12 +161,14 @@ async def _async_get_stop_details(call: ServiceCall) -> ServiceResponse:
             limit=limit,
         )
     except StibMivbAuthError as exception:
+        async_create_invalid_api_key_issue(call.hass, coordinator.entry)
         raise HomeAssistantError("The configured API key was rejected.") from exception
     except StibMivbApiError as exception:
         raise HomeAssistantError(
             "Could not fetch STIB-MIVB stop details."
         ) from exception
 
+    async_delete_invalid_api_key_issue(call.hass, coordinator.entry)
     stops = parse_stops(payload)
     if name:
         stops = [
@@ -170,7 +180,7 @@ async def _async_get_stop_details(call: ServiceCall) -> ServiceResponse:
     return cast(
         ServiceResponse,
         {
-            "stops": [stop.as_dict() for stop in stops[:limit]],
+            "stops": [stop.model_dump(mode="json") for stop in stops[:limit]],
             "total_count": payload["total_count"],
         },
     )
@@ -190,12 +200,14 @@ async def _async_get_stops_by_line(call: ServiceCall) -> ServiceResponse:
             limit=limit,
         )
     except StibMivbAuthError as exception:
+        async_create_invalid_api_key_issue(call.hass, coordinator.entry)
         raise HomeAssistantError("The configured API key was rejected.") from exception
     except StibMivbApiError as exception:
         raise HomeAssistantError(
             "Could not fetch STIB-MIVB stops by line."
         ) from exception
 
+    async_delete_invalid_api_key_issue(call.hass, coordinator.entry)
     line_sequences = parse_stops_by_line(payload)
     if direction:
         line_sequences = [
@@ -216,7 +228,8 @@ async def _async_get_stops_by_line(call: ServiceCall) -> ServiceResponse:
         ServiceResponse,
         {
             "lines": [
-                line_sequence.as_dict() for line_sequence in line_sequences[:limit]
+                line_sequence.model_dump(mode="json")
+                for line_sequence in line_sequences[:limit]
             ],
             "total_count": payload["total_count"],
         },

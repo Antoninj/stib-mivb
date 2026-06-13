@@ -27,5 +27,26 @@
         }
       }
     }
+  },
+  "issues": {
+    "invalid_api_key": {
+      "title": "STIB-MIVB API key rejected",
+      "description": "The Belgian Mobility API rejected the API key configured for {entry_title}. Select repair to update the API key.",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Update STIB-MIVB API key",
+            "description": "Enter a valid Belgian Mobility API key for {entry_title}.",
+            "data": {
+              "api_key": "API key"
+            }
+          }
+        },
+        "error": {
+          "auth": "API key is invalid.",
+          "cannot_connect": "Unable to connect to the Belgian Mobility API."
+        }
+      }
+    }
   }
 }

@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from homeassistant.config_entries import ConfigEntryAuthFailed, ConfigEntryState
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -14,6 +15,7 @@ from custom_components.stib_mivb import (
 from custom_components.stib_mivb.api import StibMivbApiError, StibMivbAuthError
 from custom_components.stib_mivb.const import DOMAIN
 from custom_components.stib_mivb.coordinator import StibMivbDataUpdateCoordinator
+from custom_components.stib_mivb.repairs import INVALID_API_KEY_ISSUE
 
 from .const import MOCK_CONFIG
 
@@ -77,18 +79,69 @@ async def test_setup_entry_auth_failure(hass):
         with pytest.raises(ConfigEntryAuthFailed):
             await async_setup_entry(hass, config_entry)
 
+    issue = ir.async_get(hass).async_get_issue(
+        DOMAIN,
+        f"{INVALID_API_KEY_ISSUE}_{config_entry.entry_id}",
+    )
+    assert issue is not None
+    assert issue.is_persistent
+    assert issue.is_fixable
+    assert issue.data == {"entry_id": config_entry.entry_id}
+    assert issue.severity is ir.IssueSeverity.ERROR
+    assert issue.translation_key == INVALID_API_KEY_ISSUE
+    assert issue.translation_placeholders == {"entry_title": "Mock Title"}
+
+
+async def test_setup_entry_clears_api_key_repair_issue(hass, bypass_get_data):
+    """Test successful setup clears a stale API key repair issue."""
+    config_entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG, entry_id="test")
+    config_entry.add_to_hass(hass)
+    issue_id = f"{INVALID_API_KEY_ISSUE}_{config_entry.entry_id}"
+
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        is_fixable=False,
+        is_persistent=True,
+        severity=ir.IssueSeverity.ERROR,
+        translation_key=INVALID_API_KEY_ISSUE,
+    )
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
+
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
+
 
 async def test_coordinator_update_errors(hass):
     """Test coordinator update error handling."""
+    config_entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG, entry_id="test")
+    config_entry.add_to_hass(hass)
     api_client = Mock()
     api_client.async_get_data = AsyncMock(side_effect=StibMivbAuthError("auth"))
-    coordinator = StibMivbDataUpdateCoordinator(hass, client=api_client)
+    coordinator = StibMivbDataUpdateCoordinator(
+        hass,
+        entry=config_entry,
+        client=api_client,
+    )
 
     with pytest.raises(StibMivbAuthError):
         await coordinator._async_update_data()
 
+    issue = ir.async_get(hass).async_get_issue(
+        DOMAIN,
+        f"{INVALID_API_KEY_ISSUE}_{config_entry.entry_id}",
+    )
+    assert issue is not None
+
     api_client.async_get_data = AsyncMock(side_effect=StibMivbApiError("error"))
-    coordinator = StibMivbDataUpdateCoordinator(hass, client=api_client)
+    coordinator = StibMivbDataUpdateCoordinator(
+        hass,
+        entry=config_entry,
+        client=api_client,
+    )
 
     with pytest.raises(UpdateFailed):
         await coordinator._async_update_data()
@@ -96,6 +149,18 @@ async def test_coordinator_update_errors(hass):
 
 async def test_coordinator_parses_waiting_times(hass):
     """Test coordinator exposes typed waiting-time data."""
+    config_entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG, entry_id="test")
+    config_entry.add_to_hass(hass)
+    issue_id = f"{INVALID_API_KEY_ISSUE}_{config_entry.entry_id}"
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        is_fixable=False,
+        is_persistent=True,
+        severity=ir.IssueSeverity.ERROR,
+        translation_key=INVALID_API_KEY_ISSUE,
+    )
     api_client = Mock()
     api_client.async_get_data = AsyncMock(
         return_value={
@@ -116,10 +181,15 @@ async def test_coordinator_parses_waiting_times(hass):
             "total_count": 1,
         }
     )
-    coordinator = StibMivbDataUpdateCoordinator(hass, client=api_client)
+    coordinator = StibMivbDataUpdateCoordinator(
+        hass,
+        entry=config_entry,
+        client=api_client,
+    )
 
     data = await coordinator._async_update_data()
 
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
     assert len(data) == 1
     assert data[0].stop_id == "8122"
     assert data[0].stop_name == "Central Station"

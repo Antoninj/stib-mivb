@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.stib_mivb.api import StibMivbApiError, StibMivbAuthError
@@ -19,17 +20,32 @@ from custom_components.stib_mivb.const import (
     SERVICE_GET_STOPS_BY_LINE,
     SERVICE_GET_WAITING_TIMES,
 )
+from custom_components.stib_mivb.repairs import INVALID_API_KEY_ISSUE
 
 from .const import MOCK_CONFIG
+
+
+def _invalid_api_key_issue_id(entry: MockConfigEntry) -> str:
+    return f"{INVALID_API_KEY_ISSUE}_{entry.entry_id}"
 
 
 async def test_get_waiting_times_service(hass, bypass_get_data):
     """Test get waiting times service returns normalized departures."""
     config_entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG, entry_id="test")
     config_entry.add_to_hass(hass)
+    issue_id = _invalid_api_key_issue_id(config_entry)
 
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        is_fixable=False,
+        is_persistent=True,
+        severity=ir.IssueSeverity.ERROR,
+        translation_key=INVALID_API_KEY_ISSUE,
+    )
 
     with patch(
         "custom_components.stib_mivb.api.StibMivbApiClient.async_get_waiting_times",
@@ -69,6 +85,7 @@ async def test_get_waiting_times_service(hass, bypass_get_data):
         where='pointid=3751 AND lineid="T81"',
         limit=5,
     )
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
     assert response == {
         "departures": [
             {
@@ -208,6 +225,7 @@ async def test_get_waiting_times_service_errors(hass, bypass_get_data):
     """Test get waiting times service maps API errors."""
     config_entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG, entry_id="test")
     config_entry.add_to_hass(hass)
+    issue_id = _invalid_api_key_issue_id(config_entry)
 
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
@@ -223,6 +241,12 @@ async def test_get_waiting_times_service_errors(hass, bypass_get_data):
                 blocking=True,
                 return_response=True,
             )
+
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
+    assert issue is not None
+    assert issue.is_fixable
+    assert issue.data == {"entry_id": config_entry.entry_id}
+    assert issue.translation_key == INVALID_API_KEY_ISSUE
 
 
 async def test_get_stop_details_service_errors(hass, bypass_get_data):

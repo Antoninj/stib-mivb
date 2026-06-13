@@ -1,6 +1,6 @@
 """Tests for STIB-MIVB domain models."""
 
-from custom_components.stib_mivb.models import (
+from custom_components.stib_mivb.parsers import (
     parse_stops,
     parse_stops_by_line,
     parse_waiting_times,
