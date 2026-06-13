@@ -23,11 +23,16 @@ PLATFORMS = [SENSOR]
 # Configuration and options
 CONF_ENABLED = "enabled"
 CONF_API_KEY = "api_key"
+CONF_ADD_ANOTHER = "add_another"
 CONF_DESTINATION = "destination"
 CONF_DIRECTION = "direction"
+CONF_EDIT_MONITOR = "edit_monitor"
 CONF_LINE_ID = "line_id"
 CONF_LIMIT = "limit"
+CONF_MONITORS = "monitors"
 CONF_NAME = "name"
+CONF_REMOVE_MONITORS = "remove_monitors"
+CONF_SELECTED_DIRECTION = "selected_direction"
 CONF_STOP_ID = "stop_id"
 
 # Services

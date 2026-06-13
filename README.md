@@ -8,7 +8,59 @@
 
 Custom Home Assistant integration for STIB-MIVB transit data.
 
-This repository is still in early development. The current codebase is being cleaned up before the first real integration behavior is implemented.
+This integration creates Home Assistant sensors for Brussels STIB-MIVB departures
+and exposes services for ad hoc stop, line, and waiting-time queries.
+
+The integration is still in early development and is not ready for broad general
+use yet.
+
+## Requirements
+
+You need a Belgian Mobility open-data API key. The key is sent as the
+`bmc-partner-key` header when querying the STIB-MIVB datasets.
+
+## Setup
+
+1. Install the custom integration under `custom_components/stib_mivb`.
+2. Restart Home Assistant.
+3. Add the `STIB-MIVB` integration from the Home Assistant integrations UI.
+4. Enter your Belgian Mobility API key.
+5. Configure departure monitors with the guided setup flow:
+   - choose a line
+   - choose a destination/direction
+   - choose a stop
+   - confirm the sensor name, destination filter, and number of departures to keep
+6. Add more monitors or finish setup.
+
+The setup flow helps you choose a line, direction, and stop from the available
+STIB-MIVB data.
+
+## Sensors
+
+Each configured monitor creates one sensor. The sensor state is the number of
+minutes until the next matching departure.
+
+Sensor attributes include:
+
+- `stop_id`
+- `stop_name`
+- `line_id`
+- `destination`
+- `expected_arrival`
+- `departures`
+
+Existing monitors can be removed or edited from the integration options flow.
+
+## Services
+
+The integration registers these response-only services:
+
+- `stib_mivb.get_waiting_times`
+- `stib_mivb.get_stop_details`
+- `stib_mivb.get_stops_by_line`
+
+These services can be used for ad hoc discovery or automations without creating
+a persistent sensor.
 
 ## Development
 
