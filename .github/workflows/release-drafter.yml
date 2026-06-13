@@ -3,6 +3,11 @@ on:
   push:
     branches:
       - master
+
+permissions:
+  contents: write
+  pull-requests: read
+
 jobs:
   draft_release:
     name: Release Drafter
