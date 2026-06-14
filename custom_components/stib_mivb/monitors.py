@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import string
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -48,6 +49,12 @@ class DepartureMonitor(_DomainModel):
 def monitors_from_entry(entry: ConfigEntry) -> list[DepartureMonitor]:
     """Return configured departure monitors for a config entry."""
     return parse_monitors(entry.options.get(CONF_MONITORS, []))
+
+
+def realtime_stop_id(stop_id: str) -> str:
+    """Return the stop ID shape used by the real-time waiting-times feed."""
+    normalized = stop_id.rstrip(string.ascii_uppercase)
+    return normalized or stop_id
 
 
 def monitor_to_option(monitor: DepartureMonitor) -> dict[str, Any]:
@@ -98,4 +105,5 @@ __all__ = [
     "monitors_to_json",
     "normalize_monitors_option",
     "parse_monitors",
+    "realtime_stop_id",
 ]

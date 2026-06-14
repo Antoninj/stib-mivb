@@ -137,6 +137,10 @@ async def test_successful_config_flow(hass, bypass_get_data, bypass_discovery_da
 
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "details"
+    destination_field = next(
+        key for key in result["data_schema"].schema if key.schema == CONF_DESTINATION
+    )
+    assert destination_field.default() == ""
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
