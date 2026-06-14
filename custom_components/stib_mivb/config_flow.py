@@ -1,5 +1,7 @@
 """Adds config flow for STIB-MIVB."""
 
+from uuid import uuid4
+
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
@@ -15,6 +17,7 @@ from .const import (
     CONF_EDIT_MONITOR,
     CONF_LIMIT,
     CONF_LINE_ID,
+    CONF_MONITOR_ID,
     CONF_MONITORS,
     CONF_NAME,
     CONF_REMOVE_MONITORS,
@@ -204,7 +207,12 @@ class StibMivbFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             return await self.async_step_line()
         stop = self._selected_stop()
         default_name = self._unique_monitor_name(
-            f"{direction.line_id} {stop.name if stop and stop.name else self._selected_stop_id}"
+            _monitor_default_name(
+                line_id=direction.line_id,
+                stop_name=stop.name if stop else None,
+                stop_id=self._selected_stop_id,
+                destination=direction.destination,
+            )
         )
 
         if user_input is not None:
@@ -293,7 +301,12 @@ class StibMivbFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             return None
 
         try:
-            return DepartureMonitor.model_validate(user_input)
+            return DepartureMonitor.model_validate(
+                {
+                    CONF_MONITOR_ID: uuid4().hex,
+                    **user_input,
+                }
+            )
         except ValidationError:
             self._errors["base"] = "invalid_monitor"
             return None
@@ -432,6 +445,7 @@ class StibMivbOptionsFlowHandler(config_entries.OptionsFlow):
             edited_monitor = self._parse_monitor(
                 {
                     **user_input,
+                    CONF_MONITOR_ID: monitor.monitor_id,
                     CONF_STOP_ID: monitor.stop_id,
                     CONF_LINE_ID: monitor.line_id,
                 }
@@ -551,7 +565,12 @@ class StibMivbOptionsFlowHandler(config_entries.OptionsFlow):
             return await self.async_step_line()
         stop = self._selected_stop()
         default_name = self._unique_monitor_name(
-            f"{direction.line_id} {stop.name if stop and stop.name else self._selected_stop_id}"
+            _monitor_default_name(
+                line_id=direction.line_id,
+                stop_name=stop.name if stop else None,
+                stop_id=self._selected_stop_id,
+                destination=direction.destination,
+            )
         )
 
         if user_input is not None:
@@ -666,7 +685,12 @@ class StibMivbOptionsFlowHandler(config_entries.OptionsFlow):
             return None
 
         try:
-            return DepartureMonitor.model_validate(user_input)
+            return DepartureMonitor.model_validate(
+                {
+                    CONF_MONITOR_ID: uuid4().hex,
+                    **user_input,
+                }
+            )
         except ValidationError:
             self._errors["base"] = "invalid_monitor"
             return None
@@ -723,3 +747,18 @@ def _details_schema(
             ),
         }
     )
+
+
+def _monitor_default_name(
+    *,
+    line_id: str,
+    stop_name: str | None,
+    stop_id: str | None,
+    destination: str | None,
+) -> str:
+    """Return a human-friendly default monitor name."""
+    stop_label = stop_name or stop_id or "Unknown stop"
+    parts = [line_id, stop_label]
+    if destination:
+        parts.append(destination)
+    return " - ".join(parts)

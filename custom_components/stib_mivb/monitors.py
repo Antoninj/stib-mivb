@@ -13,6 +13,7 @@ from .const import (
     CONF_DESTINATION,
     CONF_LIMIT,
     CONF_LINE_ID,
+    CONF_MONITOR_ID,
     CONF_MONITORS,
     CONF_NAME,
     CONF_STOP_ID,
@@ -23,13 +24,14 @@ from .models import _DomainModel
 class DepartureMonitor(_DomainModel):
     """Configured waiting-time monitor."""
 
+    monitor_id: str = Field(alias=CONF_MONITOR_ID)
     name: str
     stop_id: str = Field(alias=CONF_STOP_ID)
     line_id: str | None = Field(default=None, alias=CONF_LINE_ID)
     destination: str | None = None
     limit: int = Field(default=5, ge=1, le=50)
 
-    @field_validator("name", "stop_id")
+    @field_validator("monitor_id", "name", "stop_id")
     @classmethod
     def _not_blank(cls, value: str) -> str:
         value = value.strip()
@@ -60,6 +62,7 @@ def realtime_stop_id(stop_id: str) -> str:
 def monitor_to_option(monitor: DepartureMonitor) -> dict[str, Any]:
     """Serialize a monitor for config entry options."""
     return {
+        CONF_MONITOR_ID: monitor.monitor_id,
         CONF_NAME: monitor.name,
         CONF_STOP_ID: monitor.stop_id,
         CONF_LINE_ID: monitor.line_id,
