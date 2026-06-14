@@ -78,6 +78,10 @@ The repository is structured as a HACS custom integration under `custom_componen
 
 The integration is not ready for general use yet.
 
+## License
+
+This project is licensed under the MIT License. See [LICENSE](LICENSE).
+
 ## Credits
 
 This project was generated from [@oncleben31](https://github.com/oncleben31)'s [Home Assistant Custom Component Cookiecutter](https://github.com/oncleben31/cookiecutter-homeassistant-custom-component) template.
@@ -86,7 +90,7 @@ This project was generated from [@oncleben31](https://github.com/oncleben31)'s [
 
 [hacs]: https://hacs.xyz
 [hacsbadge]: https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge
-[license-shield]: https://img.shields.io/github/license/antoninj/stib-mivb.svg?style=for-the-badge
+[license-shield]: https://img.shields.io/badge/license-MIT-green.svg?style=for-the-badge
 [maintenance-shield]: https://img.shields.io/badge/maintainer-%40antoninj-blue.svg?style=for-the-badge
 [pre-commit]: https://github.com/pre-commit/pre-commit
 [pre-commit-shield]: https://img.shields.io/badge/pre--commit-enabled-brightgreen?style=for-the-badge
