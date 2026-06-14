@@ -12,7 +12,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from .api import StibMivbApiClient, StibMivbApiError, StibMivbAuthError
 from .const import DOMAIN
 from .models import WaitingTime
-from .monitors import DepartureMonitor, monitors_from_entry
+from .monitors import DepartureMonitor, monitors_from_entry, realtime_stop_id
 from .parsers import parse_waiting_times
 from .repairs import (
     async_create_invalid_api_key_issue,
@@ -55,9 +55,9 @@ class StibMivbDataUpdateCoordinator(DataUpdateCoordinator[list[WaitingTime]]):
             async_create_invalid_api_key_issue(self.hass, self.entry)
             raise
         except StibMivbApiError as exception:
-            raise UpdateFailed() from exception
+            raise UpdateFailed(str(exception)) from exception
         except Exception as exception:
-            raise UpdateFailed() from exception
+            raise UpdateFailed(str(exception)) from exception
 
         async_delete_invalid_api_key_issue(self.hass, self.entry)
         return data
@@ -71,20 +71,22 @@ class StibMivbDataUpdateCoordinator(DataUpdateCoordinator[list[WaitingTime]]):
         for monitor in self.monitors:
             payload = await self.api.async_get_waiting_times(
                 where=_build_where(
-                    pointid=monitor.stop_id,
+                    pointid=realtime_stop_id(monitor.stop_id),
                     lineid=monitor.line_id,
                 ),
                 limit=monitor.limit,
             )
             departures = parse_waiting_times(payload)
             if monitor.destination:
-                departures = [
+                filtered_departures = [
                     departure
                     for departure in departures
                     if departure.destination
                     and monitor.destination.casefold()
                     in departure.destination.casefold()
                 ]
+                if filtered_departures:
+                    departures = filtered_departures
             waiting_times.extend(departures[: monitor.limit])
         return sorted(
             waiting_times,

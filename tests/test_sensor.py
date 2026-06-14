@@ -2,6 +2,7 @@
 
 from unittest.mock import AsyncMock, patch
 
+from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.stib_mivb.const import (
@@ -86,3 +87,161 @@ async def test_departure_sensor_state_and_attributes(hass, bypass_get_data):
             "expected_arrival": "2026-06-12T23:28:41.633000+02:00",
         }
     ]
+
+
+async def test_departure_sensor_normalizes_realtime_stop_suffix(hass, bypass_get_data):
+    """Test static stop IDs with suffixes match real-time point IDs."""
+    config_entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=MOCK_CONFIG,
+        entry_id="test",
+        options={
+            CONF_MONITORS: [
+                {
+                    CONF_NAME: "ULB 8 Louise",
+                    CONF_STOP_ID: "5462F",
+                    CONF_LINE_ID: "8",
+                    CONF_DESTINATION: "LOUISE",
+                    CONF_LIMIT: 3,
+                }
+            ],
+        },
+    )
+    config_entry.add_to_hass(hass)
+
+    with patch(
+        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_waiting_times",
+        new=AsyncMock(
+            return_value={
+                "results": [
+                    {
+                        "pointid": "5462",
+                        "lineid": "8",
+                        "passingtimes": (
+                            '[{"destination":{"fr":"LOUISE","nl":"LOUIZA"},'
+                            '"lineId":"8","message":"6"}]'
+                        ),
+                    }
+                ],
+                "total_count": 1,
+            }
+        ),
+    ) as async_get_waiting_times:
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    async_get_waiting_times.assert_awaited_once_with(
+        where="pointid=5462 AND lineid=8",
+        limit=3,
+    )
+    state = hass.states.get("sensor.stib_mivb_ulb_8_louise")
+
+    assert state is not None
+    assert state.state == "6"
+    assert state.attributes["stop_id"] == "5462F"
+    assert state.attributes["departures"][0]["stop_id"] == "5462"
+
+
+async def test_departure_sensor_falls_back_when_destination_has_no_match(
+    hass,
+    bypass_get_data,
+):
+    """Test stale route-destination defaults do not hide valid stop departures."""
+    config_entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=MOCK_CONFIG,
+        entry_id="test",
+        options={
+            CONF_MONITORS: [
+                {
+                    CONF_NAME: "8 LEGRAND",
+                    CONF_STOP_ID: "1047F",
+                    CONF_LINE_ID: "8",
+                    CONF_DESTINATION: "ROODEBEEK",
+                    CONF_LIMIT: 3,
+                }
+            ],
+        },
+    )
+    config_entry.add_to_hass(hass)
+
+    with patch(
+        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_waiting_times",
+        new=AsyncMock(
+            return_value={
+                "results": [
+                    {
+                        "pointid": "1047",
+                        "lineid": "8",
+                        "passingtimes": (
+                            '[{"destination":{"fr":"BUYL","nl":"BUYL"},'
+                            '"lineId":"8","message":"7"}]'
+                        ),
+                    }
+                ],
+                "total_count": 1,
+            }
+        ),
+    ):
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    state = hass.states.get("sensor.stib_mivb_8_legrand")
+
+    assert state is not None
+    assert state.state == "7"
+    assert state.attributes["destination"] == "ROODEBEEK"
+    assert state.attributes["departures"][0]["destination"] == "BUYL"
+
+
+async def test_departure_sensors_share_config_entry_device(hass, bypass_get_data):
+    """Test all monitor sensors are grouped under one integration device."""
+    config_entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=MOCK_CONFIG,
+        entry_id="test",
+        options={
+            CONF_MONITORS: [
+                {
+                    CONF_NAME: "First stop",
+                    CONF_STOP_ID: "1047F",
+                    CONF_LINE_ID: "8",
+                    CONF_LIMIT: 3,
+                },
+                {
+                    CONF_NAME: "Second stop",
+                    CONF_STOP_ID: "5208",
+                    CONF_LINE_ID: "8",
+                    CONF_LIMIT: 3,
+                },
+            ],
+        },
+    )
+    config_entry.add_to_hass(hass)
+
+    with patch(
+        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_waiting_times",
+        new=AsyncMock(
+            return_value={
+                "results": [
+                    {
+                        "pointid": "1047",
+                        "lineid": "8",
+                        "passingtimes": (
+                            '[{"destination":{"fr":"BUYL","nl":"BUYL"},'
+                            '"lineId":"8","message":"7"}]'
+                        ),
+                    }
+                ],
+                "total_count": 1,
+            }
+        ),
+    ):
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    device_registry = dr.async_get(hass)
+    devices = dr.async_entries_for_config_entry(device_registry, config_entry.entry_id)
+
+    assert len(devices) == 1
+    assert devices[0].identifiers == {(DOMAIN, config_entry.entry_id)}

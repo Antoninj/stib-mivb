@@ -12,6 +12,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.httpx_client import get_async_client
 from homeassistant.helpers.typing import ConfigType
 
 from .api import StibMivbApiClient, StibMivbApiError, StibMivbAuthError
@@ -41,7 +42,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
 
     api_key = str(entry.data[CONF_API_KEY])
 
-    client = StibMivbApiClient(api_key)
+    client = StibMivbApiClient(api_key, client=get_async_client(hass))
 
     try:
         await client.async_get_data()

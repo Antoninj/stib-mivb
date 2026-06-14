@@ -4,6 +4,7 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector
+from homeassistant.helpers.httpx_client import get_async_client
 from pydantic import ValidationError
 
 from .api import StibMivbApiClient, StibMivbApiError, StibMivbAuthError
@@ -82,7 +83,7 @@ class StibMivbFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     async def _test_credentials(self, api_key):
         """Return true if credentials are valid."""
         try:
-            client = StibMivbApiClient(api_key)
+            client = StibMivbApiClient(api_key, client=get_async_client(self.hass))
             await client.async_get_data()
             self._api = client
             return True
@@ -222,7 +223,7 @@ class StibMivbFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             step_id="details",
             data_schema=_details_schema(
                 default_name=default_name,
-                default_destination=direction.destination or "",
+                default_destination="",
             ),
             errors=self._errors,
         )
@@ -348,7 +349,10 @@ class StibMivbOptionsFlowHandler(config_entries.OptionsFlow):
         """Manage the options."""
         self._monitors = monitors_from_entry(self.config_entry)
         try:
-            api = StibMivbApiClient(str(self.config_entry.data[CONF_API_KEY]))
+            api = StibMivbApiClient(
+                str(self.config_entry.data[CONF_API_KEY]),
+                client=get_async_client(self.hass),
+            )
             self._discovery = await async_get_discovery_data(api)
         except KeyError, ValueError, StibMivbApiError:
             self._discovery = None
@@ -566,7 +570,7 @@ class StibMivbOptionsFlowHandler(config_entries.OptionsFlow):
             step_id="details",
             data_schema=_details_schema(
                 default_name=default_name,
-                default_destination=direction.destination or "",
+                default_destination="",
             ),
             errors=self._errors,
         )

@@ -42,13 +42,14 @@ class StibMivbApiClient:
         api_key: str,
         base_url: str = DEFAULT_BASE_URL,
         transport: httpx.AsyncBaseTransport | None = None,
+        client: httpx.AsyncClient | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
-        self._client = httpx.AsyncClient(
-            headers={
-                "Accept": "application/json",
-                "bmc-partner-key": api_key,
-            },
+        self._headers = {
+            "Accept": "application/json",
+            "bmc-partner-key": api_key,
+        }
+        self._client = client or httpx.AsyncClient(
             timeout=httpx.Timeout(TIMEOUT),
             transport=transport,
         )
@@ -118,7 +119,11 @@ class StibMivbApiClient:
         params: dict[str, Any],
     ) -> dict[str, Any]:
         try:
-            response = await self._client.get(url, params=params)
+            response = await self._client.get(
+                url,
+                params=params,
+                headers=self._headers,
+            )
             if response.status_code in (401, 403):
                 raise StibMivbAuthError("The provided API key was rejected.")
 

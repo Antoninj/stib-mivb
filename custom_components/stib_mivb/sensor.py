@@ -18,7 +18,7 @@ from .const import ATTRIBUTION, DOMAIN
 from .coordinator import StibMivbDataUpdateCoordinator
 from .entity import StibMivbEntity
 from .models import WaitingTime
-from .monitors import DepartureMonitor
+from .monitors import DepartureMonitor, realtime_stop_id
 
 
 async def async_setup_entry(
@@ -99,21 +99,25 @@ class StibMivbDepartureSensor(StibMivbEntity, SensorEntity):
     @property
     def _matching_departures(self) -> list[WaitingTime]:
         data = cast(list[WaitingTime], self.coordinator.data or [])
+        monitor_stop_id = realtime_stop_id(self._monitor.stop_id)
         departures = [
             departure
             for departure in data
-            if departure.stop_id == self._monitor.stop_id
+            if departure.stop_id is not None
+            and realtime_stop_id(departure.stop_id) == monitor_stop_id
             and (
                 self._monitor.line_id is None
                 or departure.line_id == self._monitor.line_id
             )
-            and (
-                self._monitor.destination is None
-                or (
-                    departure.destination is not None
-                    and self._monitor.destination.casefold()
-                    in departure.destination.casefold()
-                )
-            )
         ]
+        if self._monitor.destination:
+            filtered_departures = [
+                departure
+                for departure in departures
+                if departure.destination is not None
+                and self._monitor.destination.casefold()
+                in departure.destination.casefold()
+            ]
+            if filtered_departures:
+                departures = filtered_departures
         return departures[: self._monitor.limit]
