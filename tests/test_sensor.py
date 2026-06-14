@@ -3,12 +3,14 @@
 from unittest.mock import AsyncMock, patch
 
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.stib_mivb.const import (
     CONF_DESTINATION,
     CONF_LIMIT,
     CONF_LINE_ID,
+    CONF_MONITOR_ID,
     CONF_MONITORS,
     CONF_NAME,
     CONF_STOP_ID,
@@ -27,6 +29,7 @@ async def test_departure_sensor_state_and_attributes(hass, bypass_get_data):
         options={
             CONF_MONITORS: [
                 {
+                    CONF_MONITOR_ID: "monitor_esplanade",
                     CONF_NAME: "Esplanade T81",
                     CONF_STOP_ID: "3751",
                     CONF_LINE_ID: "T81",
@@ -68,8 +71,12 @@ async def test_departure_sensor_state_and_attributes(hass, bypass_get_data):
         limit=3,
     )
     state = hass.states.get("sensor.stib_mivb_esplanade_t81")
+    entity_registry = er.async_get(hass)
+    entity_entry = entity_registry.async_get("sensor.stib_mivb_esplanade_t81")
 
     assert state is not None
+    assert entity_entry is not None
+    assert entity_entry.unique_id == "test_monitor_esplanade"
     assert state.state == "4"
     assert state.attributes["unit_of_measurement"] == "min"
     assert state.attributes["stop_id"] == "3751"
@@ -98,6 +105,7 @@ async def test_departure_sensor_normalizes_realtime_stop_suffix(hass, bypass_get
         options={
             CONF_MONITORS: [
                 {
+                    CONF_MONITOR_ID: "monitor_ulb_louise",
                     CONF_NAME: "ULB 8 Louise",
                     CONF_STOP_ID: "5462F",
                     CONF_LINE_ID: "8",
@@ -154,6 +162,7 @@ async def test_departure_sensor_falls_back_when_destination_has_no_match(
         options={
             CONF_MONITORS: [
                 {
+                    CONF_MONITOR_ID: "monitor_legrand",
                     CONF_NAME: "8 LEGRAND",
                     CONF_STOP_ID: "1047F",
                     CONF_LINE_ID: "8",
@@ -203,12 +212,14 @@ async def test_departure_sensors_share_config_entry_device(hass, bypass_get_data
         options={
             CONF_MONITORS: [
                 {
+                    CONF_MONITOR_ID: "monitor_first",
                     CONF_NAME: "First stop",
                     CONF_STOP_ID: "1047F",
                     CONF_LINE_ID: "8",
                     CONF_LIMIT: 3,
                 },
                 {
+                    CONF_MONITOR_ID: "monitor_second",
                     CONF_NAME: "Second stop",
                     CONF_STOP_ID: "5208",
                     CONF_LINE_ID: "8",

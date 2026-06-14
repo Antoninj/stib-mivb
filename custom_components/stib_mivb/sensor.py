@@ -12,7 +12,6 @@ from homeassistant.components.sensor import (
 from homeassistant.const import UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.util import slugify
 
 from .const import ATTRIBUTION, DOMAIN
 from .coordinator import StibMivbDataUpdateCoordinator
@@ -53,10 +52,7 @@ class StibMivbDepartureSensor(StibMivbEntity, SensorEntity):
         super().__init__(coordinator, config_entry)
         self._monitor = monitor
         self._attr_name = monitor.name
-        self._attr_unique_id = (
-            f"{config_entry.entry_id}_{slugify(monitor.name)}_"
-            f"{slugify(monitor.stop_id)}_{slugify(monitor.line_id or 'all')}"
-        )
+        self._attr_unique_id = f"{config_entry.entry_id}_{monitor.monitor_id}"
 
     @property
     def unique_id(self):

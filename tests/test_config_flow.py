@@ -14,6 +14,7 @@ from custom_components.stib_mivb.const import (
     CONF_EDIT_MONITOR,
     CONF_LIMIT,
     CONF_LINE_ID,
+    CONF_MONITOR_ID,
     CONF_MONITORS,
     CONF_NAME,
     CONF_REMOVE_MONITORS,
@@ -97,6 +98,21 @@ def _select_option_value(result, label):
     )
 
 
+def _assert_monitor_options(actual, expected):
+    assert len(actual[CONF_MONITORS]) == len(expected)
+    for actual_monitor, expected_monitor in zip(
+        actual[CONF_MONITORS], expected, strict=True
+    ):
+        monitor_id = actual_monitor.get(CONF_MONITOR_ID)
+        assert isinstance(monitor_id, str)
+        assert monitor_id
+        assert {
+            key: value
+            for key, value in actual_monitor.items()
+            if key != CONF_MONITOR_ID
+        } == expected_monitor
+
+
 async def test_successful_config_flow(hass, bypass_get_data, bypass_discovery_data):
     """Test a successful config flow."""
     result = await hass.config_entries.flow.async_init(
@@ -162,8 +178,9 @@ async def test_successful_config_flow(hass, bypass_get_data, bypass_discovery_da
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "STIB-MIVB"
     assert result["data"] == MOCK_CONFIG
-    assert result["options"] == {
-        CONF_MONITORS: [
+    _assert_monitor_options(
+        result["options"],
+        [
             {
                 CONF_NAME: "T81 ESPLANADE",
                 CONF_STOP_ID: "3751",
@@ -171,8 +188,8 @@ async def test_successful_config_flow(hass, bypass_get_data, bypass_discovery_da
                 CONF_DESTINATION: "NEERPEDE",
                 CONF_LIMIT: 5,
             }
-        ]
-    }
+        ],
+    )
     assert result["result"]
 
 
@@ -243,8 +260,9 @@ async def test_config_flow_accepts_multiple_monitors(
     )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["options"] == {
-        CONF_MONITORS: [
+    _assert_monitor_options(
+        result["options"],
+        [
             {
                 CONF_NAME: "T81 ESPLANADE",
                 CONF_STOP_ID: "3751",
@@ -252,8 +270,8 @@ async def test_config_flow_accepts_multiple_monitors(
                 CONF_DESTINATION: "NEERPEDE",
                 CONF_LIMIT: 5,
             },
-        ]
-    }
+        ],
+    )
 
 
 async def test_config_flow_uses_duplicate_safe_default_name(
@@ -268,7 +286,10 @@ async def test_config_flow_uses_duplicate_safe_default_name(
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], user_input=MOCK_CONFIG
     )
-    for expected_name in ("T81 ESPLANADE", "T81 ESPLANADE 2"):
+    for expected_name in (
+        "T81 - ESPLANADE - NEERPEDE",
+        "T81 - ESPLANADE - NEERPEDE 2",
+    ):
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"],
             user_input={CONF_LINE_ID: "T81"},
@@ -294,13 +315,15 @@ async def test_config_flow_uses_duplicate_safe_default_name(
         )
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"],
-            user_input={CONF_ADD_ANOTHER: expected_name == "T81 ESPLANADE"},
+            user_input={
+                CONF_ADD_ANOTHER: expected_name == "T81 - ESPLANADE - NEERPEDE"
+            },
         )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert [monitor[CONF_NAME] for monitor in result["options"][CONF_MONITORS]] == [
-        "T81 ESPLANADE",
-        "T81 ESPLANADE 2",
+        "T81 - ESPLANADE - NEERPEDE",
+        "T81 - ESPLANADE - NEERPEDE 2",
     ]
 
 
@@ -333,8 +356,9 @@ async def test_config_flow_falls_back_to_manual_monitor(
     )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["options"] == {
-        CONF_MONITORS: [
+    _assert_monitor_options(
+        result["options"],
+        [
             {
                 CONF_NAME: "Manual T81",
                 CONF_STOP_ID: "3751",
@@ -342,8 +366,8 @@ async def test_config_flow_falls_back_to_manual_monitor(
                 CONF_DESTINATION: "NEERPEDE",
                 CONF_LIMIT: 3,
             }
-        ]
-    }
+        ],
+    )
 
 
 # In this case, we want to simulate a failure during the config flow.
@@ -425,8 +449,9 @@ async def test_options_flow_accepts_monitors(hass, error_on_discovery_data):
     )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.options == {
-        CONF_MONITORS: [
+    _assert_monitor_options(
+        entry.options,
+        [
             {
                 CONF_NAME: "Esplanade T81",
                 CONF_STOP_ID: "3751",
@@ -435,7 +460,7 @@ async def test_options_flow_accepts_monitors(hass, error_on_discovery_data):
                 CONF_LIMIT: 3,
             }
         ],
-    }
+    )
 
 
 async def test_options_flow_removes_existing_monitor(hass, error_on_discovery_data):
@@ -447,6 +472,7 @@ async def test_options_flow_removes_existing_monitor(hass, error_on_discovery_da
         options={
             CONF_MONITORS: [
                 {
+                    CONF_MONITOR_ID: "monitor_esplanade",
                     CONF_NAME: "Esplanade T81",
                     CONF_STOP_ID: "3751",
                     CONF_LINE_ID: "T81",
@@ -454,6 +480,7 @@ async def test_options_flow_removes_existing_monitor(hass, error_on_discovery_da
                     CONF_LIMIT: 3,
                 },
                 {
+                    CONF_MONITOR_ID: "monitor_central",
                     CONF_NAME: "Central 1",
                     CONF_STOP_ID: "8122",
                     CONF_LINE_ID: "1",
@@ -480,6 +507,7 @@ async def test_options_flow_removes_existing_monitor(hass, error_on_discovery_da
     assert entry.options == {
         CONF_MONITORS: [
             {
+                CONF_MONITOR_ID: "monitor_central",
                 CONF_NAME: "Central 1",
                 CONF_STOP_ID: "8122",
                 CONF_LINE_ID: "1",
@@ -499,6 +527,7 @@ async def test_options_flow_edits_existing_monitor(hass, error_on_discovery_data
         options={
             CONF_MONITORS: [
                 {
+                    CONF_MONITOR_ID: "monitor_esplanade",
                     CONF_NAME: "Esplanade T81",
                     CONF_STOP_ID: "3751",
                     CONF_LINE_ID: "T81",
@@ -537,6 +566,7 @@ async def test_options_flow_edits_existing_monitor(hass, error_on_discovery_data
     assert entry.options == {
         CONF_MONITORS: [
             {
+                CONF_MONITOR_ID: "monitor_esplanade",
                 CONF_NAME: "Edited Esplanade",
                 CONF_STOP_ID: "3751",
                 CONF_LINE_ID: "T81",
@@ -589,8 +619,9 @@ async def test_options_flow_adds_monitor_from_discovery(hass, bypass_discovery_d
     )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.options == {
-        CONF_MONITORS: [
+    _assert_monitor_options(
+        entry.options,
+        [
             {
                 CONF_NAME: "T81 ESPLANADE",
                 CONF_STOP_ID: "3751",
@@ -598,8 +629,8 @@ async def test_options_flow_adds_monitor_from_discovery(hass, bypass_discovery_d
                 CONF_DESTINATION: "NEERPEDE",
                 CONF_LIMIT: 4,
             }
-        ]
-    }
+        ],
+    )
 
 
 async def test_options_flow_removes_then_adds_monitor(hass, bypass_discovery_data):
@@ -611,6 +642,7 @@ async def test_options_flow_removes_then_adds_monitor(hass, bypass_discovery_dat
         options={
             CONF_MONITORS: [
                 {
+                    CONF_MONITOR_ID: "monitor_old",
                     CONF_NAME: "Old T81",
                     CONF_STOP_ID: "3751",
                     CONF_LINE_ID: "T81",
