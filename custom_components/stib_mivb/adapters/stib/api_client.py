@@ -88,7 +88,9 @@ class StibMivbApiClient(TransitGateway):
         **kwargs: Any,
     ) -> DatasetPage[dict[str, Any]]:
         """Fetch travellers-information with explicit query parameters."""
-        payload = await self.async_fetch_dataset(Dataset.TRAVELLERS_INFORMATION, **kwargs)
+        payload = await self.async_fetch_dataset(
+            Dataset.TRAVELLERS_INFORMATION, **kwargs
+        )
         return DatasetPage(
             results=list(payload["results"]),
             total_count=payload["total_count"],

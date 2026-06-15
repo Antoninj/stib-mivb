@@ -22,7 +22,7 @@ class StopRecord(RawModel):
     )
     coordinates: Annotated[Coordinates | None, BeforeValidator(_coerce_mapping)] = (
         Field(
-        default=None,
-        validation_alias=AliasChoices("gpscoordinates", "gpsCoordinates"),
+            default=None,
+            validation_alias=AliasChoices("gpscoordinates", "gpsCoordinates"),
         )
     )

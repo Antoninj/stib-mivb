@@ -96,11 +96,7 @@ async def query_stop_details(
 ) -> DatasetPage[Stop]:
     """Query stop details for an ad hoc request."""
     page = await gateway.async_get_stop_details(stop_id=stop_id, limit=limit)
-    stops = [
-        stop
-        for stop in page.results
-        if _matches_name(stop.name, name)
-    ]
+    stops = [stop for stop in page.results if _matches_name(stop.name, name)]
     return DatasetPage(results=stops[:limit], total_count=page.total_count)
 
 
@@ -218,6 +214,8 @@ def _matches_text(value: str | None, needle: str | None) -> bool:
     if not needle:
         return True
     return bool(value and needle.casefold() in value.casefold())
+
+
 def _natural_sort_key(value: str) -> tuple[int, int | str]:
     if value.isdigit():
         return (0, int(value))
