@@ -8,6 +8,11 @@ from typing import Any
 
 import httpx
 
+from ...domain.datasets import DatasetPage
+from ...domain.models import Stop, StopsByLine, WaitingTime
+from ...ports import TransitGateway
+from .parsers import parse_stops, parse_stops_by_line, parse_waiting_times
+
 DEFAULT_BASE_URL = (
     "https://api-management-opendata-production.azure-api.net/api/datasets/stibmivb"
 )
@@ -34,7 +39,7 @@ class StibMivbAuthError(StibMivbApiError):
     """Raised when the API key is rejected."""
 
 
-class StibMivbApiClient:
+class StibMivbApiClient(TransitGateway):
     """Client for STIB-MIVB datasets exposed by Belgian Mobility."""
 
     def __init__(
@@ -54,38 +59,86 @@ class StibMivbApiClient:
             transport=transport,
         )
 
-    async def async_get_data(self) -> dict[str, Any]:
+    async def async_get_data(self) -> DatasetPage[WaitingTime]:
         """Fetch the primary waiting-times dataset."""
         return await self.async_get_waiting_times(limit=1)
 
     async def async_get_waiting_times(
         self,
-        **kwargs: Any,
-    ) -> dict[str, Any]:
+        *,
+        stop_id: str | None = None,
+        line_id: str | None = None,
+        limit: int | None = None,
+        offset: int | None = None,
+    ) -> DatasetPage[WaitingTime]:
         """Fetch waiting-times with explicit query parameters."""
-        return await self.async_fetch_dataset(Dataset.WAITING_TIMES, **kwargs)
+        payload = await self.async_fetch_dataset(
+            Dataset.WAITING_TIMES,
+            where=_build_where(pointid=stop_id, lineid=line_id),
+            limit=limit,
+            offset=offset,
+        )
+        return DatasetPage(
+            results=parse_waiting_times(payload),
+            total_count=payload["total_count"],
+        )
 
     async def async_get_travellers_information(
         self,
         **kwargs: Any,
-    ) -> dict[str, Any]:
+    ) -> DatasetPage[dict[str, Any]]:
         """Fetch travellers-information with explicit query parameters."""
-        return await self.async_fetch_dataset(
-            Dataset.TRAVELLERS_INFORMATION,
-            **kwargs,
+        payload = await self.async_fetch_dataset(Dataset.TRAVELLERS_INFORMATION, **kwargs)
+        return DatasetPage(
+            results=list(payload["results"]),
+            total_count=payload["total_count"],
         )
 
-    async def async_get_stop_details(self, **kwargs: Any) -> dict[str, Any]:
+    async def async_get_stop_details(
+        self,
+        *,
+        stop_id: str | None = None,
+        limit: int | None = None,
+        offset: int | None = None,
+    ) -> DatasetPage[Stop]:
         """Fetch stop-details with explicit query parameters."""
-        return await self.async_fetch_dataset(Dataset.STOP_DETAILS, **kwargs)
+        payload = await self.async_fetch_dataset(
+            Dataset.STOP_DETAILS,
+            where=_build_where(id=stop_id),
+            limit=limit,
+            offset=offset,
+        )
+        return DatasetPage(
+            results=parse_stops(payload),
+            total_count=payload["total_count"],
+        )
 
-    async def async_get_stops_by_line(self, **kwargs: Any) -> dict[str, Any]:
+    async def async_get_stops_by_line(
+        self,
+        *,
+        line_id: str | None = None,
+        limit: int | None = None,
+        offset: int | None = None,
+    ) -> DatasetPage[StopsByLine]:
         """Fetch stops-by-line with explicit query parameters."""
-        return await self.async_fetch_dataset(Dataset.STOPS_BY_LINE, **kwargs)
+        payload = await self.async_fetch_dataset(
+            Dataset.STOPS_BY_LINE,
+            where=_build_where(lineid=line_id),
+            limit=limit,
+            offset=offset,
+        )
+        return DatasetPage(
+            results=parse_stops_by_line(payload),
+            total_count=payload["total_count"],
+        )
 
-    async def async_get_shape_files(self) -> dict[str, Any]:
+    async def async_get_shape_files(self) -> DatasetPage[dict[str, Any]]:
         """Fetch shape-files metadata."""
-        return await self.async_fetch_dataset(Dataset.SHAPE_FILES)
+        payload = await self.async_fetch_dataset(Dataset.SHAPE_FILES)
+        return DatasetPage(
+            results=list(payload["results"]),
+            total_count=payload["total_count"],
+        )
 
     async def async_fetch_dataset(
         self,
@@ -147,6 +200,21 @@ class StibMivbApiClient:
             raise StibMivbApiError("Unexpected dataset response.")
 
         return data
+
+
+def _build_where(**filters_by_field: str | None) -> str | None:
+    filters = []
+    for field, value in filters_by_field.items():
+        if value:
+            filters.append(f"{field}={_quote_value(value)}")
+    return " AND ".join(filters) if filters else None
+
+
+def _quote_value(value: str) -> str:
+    if value.isdigit():
+        return value
+    escaped_value = value.replace('"', '\\"')
+    return f'"{escaped_value}"'
 
 
 __all__ = [

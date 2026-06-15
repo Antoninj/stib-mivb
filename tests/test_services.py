@@ -1,5 +1,6 @@
 """Tests for STIB-MIVB services."""
 
+from datetime import datetime
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -7,7 +8,10 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.stib_mivb.api import StibMivbApiError, StibMivbAuthError
+from custom_components.stib_mivb.adapters.stib.api_client import (
+    StibMivbApiError,
+    StibMivbAuthError,
+)
 from custom_components.stib_mivb.const import (
     CONF_DESTINATION,
     CONF_DIRECTION,
@@ -19,6 +23,13 @@ from custom_components.stib_mivb.const import (
     SERVICE_GET_STOP_DETAILS,
     SERVICE_GET_STOPS_BY_LINE,
     SERVICE_GET_WAITING_TIMES,
+)
+from custom_components.stib_mivb.domain.datasets import DatasetPage
+from custom_components.stib_mivb.domain.models import (
+    LinePoint,
+    Stop,
+    StopsByLine,
+    WaitingTime,
 )
 from custom_components.stib_mivb.repairs import INVALID_API_KEY_ISSUE
 
@@ -48,25 +59,33 @@ async def test_get_waiting_times_service(hass, bypass_get_data):
     )
 
     with patch(
-        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_waiting_times",
+        "custom_components.stib_mivb.adapters.stib.api_client.StibMivbApiClient.async_get_waiting_times",
         new=AsyncMock(
-            return_value={
-                "results": [
-                    {
-                        "pointid": "3751",
-                        "lineid": "T81",
-                        "passingtimes": (
-                            '[{"destination":{"fr":"NEERPEDE"},'
-                            '"expectedArrivalTime":"2026-06-12T23:28:41.633+02:00",'
-                            '"lineId":"T81","message":"4"},'
-                            '{"destination":{"fr":"MONTGOMERY"},'
-                            '"expectedArrivalTime":"2026-06-12T23:45:41.633+02:00",'
-                            '"lineId":"T81","message":"12"}]'
+            return_value=DatasetPage(
+                results=[
+                    WaitingTime(
+                        stop_id="3751",
+                        stop_name=None,
+                        line_id="T81",
+                        destination="NEERPEDE",
+                        minutes=4,
+                        expected_arrival=datetime.fromisoformat(
+                            "2026-06-12T23:28:41.633+02:00"
                         ),
-                    }
+                    ),
+                    WaitingTime(
+                        stop_id="3751",
+                        stop_name=None,
+                        line_id="T81",
+                        destination="MONTGOMERY",
+                        minutes=12,
+                        expected_arrival=datetime.fromisoformat(
+                            "2026-06-12T23:45:41.633+02:00"
+                        ),
+                    ),
                 ],
-                "total_count": 1,
-            }
+                total_count=1,
+            )
         ),
     ) as async_get_waiting_times:
         response = await hass.services.async_call(
@@ -82,7 +101,8 @@ async def test_get_waiting_times_service(hass, bypass_get_data):
         )
 
     async_get_waiting_times.assert_awaited_once_with(
-        where='pointid=3751 AND lineid="T81"',
+        stop_id="3751",
+        line_id="T81",
         limit=5,
     )
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
@@ -118,21 +138,28 @@ async def test_get_waiting_times_service_filters_destination(hass, bypass_get_da
     await hass.async_block_till_done()
 
     with patch(
-        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_waiting_times",
-        return_value={
-            "results": [
-                {
-                    "pointid": "3751",
-                    "lineid": "T81",
-                    "passingtimes": (
-                        '[{"destination":{"fr":"NEERPEDE"},"lineId":"T81",'
-                        '"message":"4"},{"destination":{"fr":"MONTGOMERY"},'
-                        '"lineId":"T81","message":"12"}]'
-                    ),
-                }
+        "custom_components.stib_mivb.adapters.stib.api_client.StibMivbApiClient.async_get_waiting_times",
+        return_value=DatasetPage(
+            results=[
+                WaitingTime(
+                    stop_id="3751",
+                    stop_name=None,
+                    line_id="T81",
+                    destination="NEERPEDE",
+                    minutes=4,
+                    expected_arrival=None,
+                ),
+                WaitingTime(
+                    stop_id="3751",
+                    stop_name=None,
+                    line_id="T81",
+                    destination="MONTGOMERY",
+                    minutes=12,
+                    expected_arrival=None,
+                ),
             ],
-            "total_count": 1,
-        },
+            total_count=1,
+        ),
     ):
         response = await hass.services.async_call(
             DOMAIN,
@@ -179,20 +206,19 @@ async def test_get_stop_details_service(hass, bypass_get_data):
     await hass.async_block_till_done()
 
     with patch(
-        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_stop_details",
+        "custom_components.stib_mivb.adapters.stib.api_client.StibMivbApiClient.async_get_stop_details",
         new=AsyncMock(
-            return_value={
-                "results": [
-                    {
-                        "gpscoordinates": (
-                            '{"latitude":50.901558,"longitude":4.348599}'
-                        ),
-                        "id": "2746",
-                        "name": '{"fr":"ESPLANADE","nl":"ESPLANADE"}',
-                    }
+            return_value=DatasetPage(
+                results=[
+                    Stop(
+                        stop_id="2746",
+                        name="ESPLANADE",
+                        latitude=50.901558,
+                        longitude=4.348599,
+                    )
                 ],
-                "total_count": 1,
-            }
+                total_count=1,
+            )
         ),
     ) as async_get_stop_details:
         response = await hass.services.async_call(
@@ -207,7 +233,7 @@ async def test_get_stop_details_service(hass, bypass_get_data):
             return_response=True,
         )
 
-    async_get_stop_details.assert_awaited_once_with(where="id=2746", limit=5)
+    async_get_stop_details.assert_awaited_once_with(stop_id="2746", limit=5)
     assert response == {
         "stops": [
             {
@@ -231,7 +257,7 @@ async def test_get_waiting_times_service_errors(hass, bypass_get_data):
     await hass.async_block_till_done()
 
     with patch(
-        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_waiting_times",
+        "custom_components.stib_mivb.adapters.stib.api_client.StibMivbApiClient.async_get_waiting_times",
         side_effect=StibMivbAuthError("auth"),
     ):
         with pytest.raises(HomeAssistantError, match="API key"):
@@ -258,7 +284,7 @@ async def test_get_stop_details_service_errors(hass, bypass_get_data):
     await hass.async_block_till_done()
 
     with patch(
-        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_stop_details",
+        "custom_components.stib_mivb.adapters.stib.api_client.StibMivbApiClient.async_get_stop_details",
         side_effect=StibMivbAuthError("auth"),
     ):
         with pytest.raises(HomeAssistantError, match="API key"):
@@ -279,18 +305,21 @@ async def test_get_stops_by_line_service(hass, bypass_get_data):
     await hass.async_block_till_done()
 
     with patch(
-        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_stops_by_line",
-        return_value={
-            "results": [
-                {
-                    "destination": '{"fr":"BOONDAEL GARE","nl":"BOONDAAL STATION"}',
-                    "direction": "City",
-                    "lineid": "25",
-                    "points": ('[{"id":"0539","order":1},{"id":"0536","order":2}]'),
-                }
+        "custom_components.stib_mivb.adapters.stib.api_client.StibMivbApiClient.async_get_stops_by_line",
+        return_value=DatasetPage(
+            results=[
+                StopsByLine(
+                    line_id="25",
+                    direction="City",
+                    destination="BOONDAEL GARE",
+                    points=[
+                        LinePoint(stop_id="0539", order=1),
+                        LinePoint(stop_id="0536", order=2),
+                    ],
+                )
             ],
-            "total_count": 1,
-        },
+            total_count=1,
+        ),
     ) as async_get_stops_by_line:
         response = await hass.services.async_call(
             DOMAIN,
@@ -305,7 +334,7 @@ async def test_get_stops_by_line_service(hass, bypass_get_data):
             return_response=True,
         )
 
-    async_get_stops_by_line.assert_awaited_once_with(where="lineid=25", limit=5)
+    async_get_stops_by_line.assert_awaited_once_with(line_id="25", limit=5)
     assert response == {
         "lines": [
             {
@@ -331,7 +360,7 @@ async def test_get_stops_by_line_service_errors(hass, bypass_get_data):
     await hass.async_block_till_done()
 
     with patch(
-        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_stops_by_line",
+        "custom_components.stib_mivb.adapters.stib.api_client.StibMivbApiClient.async_get_stops_by_line",
         side_effect=StibMivbAuthError("auth"),
     ):
         with pytest.raises(HomeAssistantError, match="API key"):
@@ -344,7 +373,7 @@ async def test_get_stops_by_line_service_errors(hass, bypass_get_data):
             )
 
     with patch(
-        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_stops_by_line",
+        "custom_components.stib_mivb.adapters.stib.api_client.StibMivbApiClient.async_get_stops_by_line",
         side_effect=StibMivbApiError("error"),
     ):
         with pytest.raises(HomeAssistantError, match="stops by line"):
@@ -357,7 +386,7 @@ async def test_get_stops_by_line_service_errors(hass, bypass_get_data):
             )
 
     with patch(
-        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_stop_details",
+        "custom_components.stib_mivb.adapters.stib.api_client.StibMivbApiClient.async_get_stop_details",
         side_effect=StibMivbApiError("error"),
     ):
         with pytest.raises(HomeAssistantError, match="stop details"):
@@ -369,7 +398,7 @@ async def test_get_stops_by_line_service_errors(hass, bypass_get_data):
             )
 
     with patch(
-        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_waiting_times",
+        "custom_components.stib_mivb.adapters.stib.api_client.StibMivbApiClient.async_get_waiting_times",
         side_effect=StibMivbApiError("error"),
     ):
         with pytest.raises(HomeAssistantError, match="waiting times"):

@@ -1,5 +1,6 @@
 """Tests for STIB-MIVB departure sensors."""
 
+from datetime import datetime
 from unittest.mock import AsyncMock, patch
 
 from homeassistant.helpers import device_registry as dr
@@ -16,6 +17,8 @@ from custom_components.stib_mivb.const import (
     CONF_STOP_ID,
     DOMAIN,
 )
+from custom_components.stib_mivb.domain.datasets import DatasetPage
+from custom_components.stib_mivb.domain.models import WaitingTime
 
 from .const import MOCK_CONFIG
 
@@ -42,32 +45,31 @@ async def test_departure_sensor_state_and_attributes(hass, bypass_get_data):
     config_entry.add_to_hass(hass)
 
     with patch(
-        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_waiting_times",
+        "custom_components.stib_mivb.adapters.stib.api_client.StibMivbApiClient.async_get_waiting_times",
         new=AsyncMock(
-            return_value={
-                "results": [
-                    {
-                        "pointid": "3751",
-                        "stop_name": "ESPLANADE",
-                        "lineid": "T81",
-                        "passingtimes": (
-                            '[{"destination":{"fr":"NEERPEDE"},'
-                            '"expectedArrivalTime":"2026-06-12T23:28:41.633+02:00",'
-                            '"lineId":"T81","message":"4"},'
-                            '{"destination":{"fr":"MONTGOMERY"},'
-                            '"lineId":"T81","message":"12"}]'
+            return_value=DatasetPage(
+                results=[
+                    WaitingTime(
+                        stop_id="3751",
+                        stop_name="ESPLANADE",
+                        line_id="T81",
+                        destination="NEERPEDE",
+                        minutes=4,
+                        expected_arrival=datetime.fromisoformat(
+                            "2026-06-12T23:28:41.633+02:00"
                         ),
-                    }
+                    )
                 ],
-                "total_count": 1,
-            }
+                total_count=1,
+            )
         ),
     ) as async_get_waiting_times:
         assert await hass.config_entries.async_setup(config_entry.entry_id)
         await hass.async_block_till_done()
 
     async_get_waiting_times.assert_awaited_once_with(
-        where='pointid=3751 AND lineid="T81"',
+        stop_id="3751",
+        line_id="T81",
         limit=3,
     )
     state = hass.states.get("sensor.stib_mivb_esplanade_t81")
@@ -118,28 +120,29 @@ async def test_departure_sensor_normalizes_realtime_stop_suffix(hass, bypass_get
     config_entry.add_to_hass(hass)
 
     with patch(
-        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_waiting_times",
+        "custom_components.stib_mivb.adapters.stib.api_client.StibMivbApiClient.async_get_waiting_times",
         new=AsyncMock(
-            return_value={
-                "results": [
-                    {
-                        "pointid": "5462",
-                        "lineid": "8",
-                        "passingtimes": (
-                            '[{"destination":{"fr":"LOUISE","nl":"LOUIZA"},'
-                            '"lineId":"8","message":"6"}]'
-                        ),
-                    }
+            return_value=DatasetPage(
+                results=[
+                    WaitingTime(
+                        stop_id="5462",
+                        stop_name=None,
+                        line_id="8",
+                        destination="LOUISE",
+                        minutes=6,
+                        expected_arrival=None,
+                    )
                 ],
-                "total_count": 1,
-            }
+                total_count=1,
+            )
         ),
     ) as async_get_waiting_times:
         assert await hass.config_entries.async_setup(config_entry.entry_id)
         await hass.async_block_till_done()
 
     async_get_waiting_times.assert_awaited_once_with(
-        where="pointid=5462 AND lineid=8",
+        stop_id="5462",
+        line_id="8",
         limit=3,
     )
     state = hass.states.get("sensor.stib_mivb_ulb_8_louise")
@@ -175,21 +178,21 @@ async def test_departure_sensor_falls_back_when_destination_has_no_match(
     config_entry.add_to_hass(hass)
 
     with patch(
-        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_waiting_times",
+        "custom_components.stib_mivb.adapters.stib.api_client.StibMivbApiClient.async_get_waiting_times",
         new=AsyncMock(
-            return_value={
-                "results": [
-                    {
-                        "pointid": "1047",
-                        "lineid": "8",
-                        "passingtimes": (
-                            '[{"destination":{"fr":"BUYL","nl":"BUYL"},'
-                            '"lineId":"8","message":"7"}]'
-                        ),
-                    }
+            return_value=DatasetPage(
+                results=[
+                    WaitingTime(
+                        stop_id="1047",
+                        stop_name=None,
+                        line_id="8",
+                        destination="BUYL",
+                        minutes=7,
+                        expected_arrival=None,
+                    )
                 ],
-                "total_count": 1,
-            }
+                total_count=1,
+            )
         ),
     ):
         assert await hass.config_entries.async_setup(config_entry.entry_id)
@@ -231,21 +234,21 @@ async def test_departure_sensors_share_config_entry_device(hass, bypass_get_data
     config_entry.add_to_hass(hass)
 
     with patch(
-        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_waiting_times",
+        "custom_components.stib_mivb.adapters.stib.api_client.StibMivbApiClient.async_get_waiting_times",
         new=AsyncMock(
-            return_value={
-                "results": [
-                    {
-                        "pointid": "1047",
-                        "lineid": "8",
-                        "passingtimes": (
-                            '[{"destination":{"fr":"BUYL","nl":"BUYL"},'
-                            '"lineId":"8","message":"7"}]'
-                        ),
-                    }
+            return_value=DatasetPage(
+                results=[
+                    WaitingTime(
+                        stop_id="1047",
+                        stop_name=None,
+                        line_id="8",
+                        destination="BUYL",
+                        minutes=7,
+                        expected_arrival=None,
+                    )
                 ],
-                "total_count": 1,
-            }
+                total_count=1,
+            )
         ),
     ):
         assert await hass.config_entries.async_setup(config_entry.entry_id)

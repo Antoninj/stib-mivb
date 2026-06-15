@@ -1,15 +1,13 @@
-"""Departure monitor option helpers."""
+"""Home Assistant monitor option parsing and serialization."""
 
 from __future__ import annotations
 
 import json
-import string
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from pydantic import Field, field_validator
 
-from .const import (
+from ...const import (
     CONF_DESTINATION,
     CONF_LIMIT,
     CONF_LINE_ID,
@@ -18,34 +16,7 @@ from .const import (
     CONF_NAME,
     CONF_STOP_ID,
 )
-from .models import _DomainModel
-
-
-class DepartureMonitor(_DomainModel):
-    """Configured waiting-time monitor."""
-
-    monitor_id: str = Field(alias=CONF_MONITOR_ID)
-    name: str
-    stop_id: str = Field(alias=CONF_STOP_ID)
-    line_id: str | None = Field(default=None, alias=CONF_LINE_ID)
-    destination: str | None = None
-    limit: int = Field(default=5, ge=1, le=50)
-
-    @field_validator("monitor_id", "name", "stop_id")
-    @classmethod
-    def _not_blank(cls, value: str) -> str:
-        value = value.strip()
-        if not value:
-            raise ValueError("Value cannot be blank")
-        return value
-
-    @field_validator("line_id", "destination")
-    @classmethod
-    def _blank_to_none(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        value = value.strip()
-        return value or None
+from ...domain.models import DepartureMonitor
 
 
 def monitors_from_entry(entry: ConfigEntry) -> list[DepartureMonitor]:
@@ -53,10 +24,22 @@ def monitors_from_entry(entry: ConfigEntry) -> list[DepartureMonitor]:
     return parse_monitors(entry.options.get(CONF_MONITORS, []))
 
 
-def realtime_stop_id(stop_id: str) -> str:
-    """Return the stop ID shape used by the real-time waiting-times feed."""
-    normalized = stop_id.rstrip(string.ascii_uppercase)
-    return normalized or stop_id
+def monitor_from_form(
+    data: dict[str, Any],
+    *,
+    monitor_id: str,
+) -> DepartureMonitor:
+    """Build a monitor from Home Assistant form data."""
+    return DepartureMonitor.model_validate(
+        {
+            "monitor_id": monitor_id,
+            "name": data.get(CONF_NAME),
+            "stop_id": data.get(CONF_STOP_ID),
+            "line_id": data.get(CONF_LINE_ID),
+            "destination": data.get(CONF_DESTINATION),
+            "limit": data.get(CONF_LIMIT, 5),
+        }
+    )
 
 
 def monitor_to_option(monitor: DepartureMonitor) -> dict[str, Any]:
@@ -80,7 +63,21 @@ def parse_monitors(value: Any) -> list[DepartureMonitor]:
     if not isinstance(value, list):
         raise ValueError("Monitors must be a list")
 
-    return [DepartureMonitor.model_validate(item) for item in value]
+    return [monitor_from_option(item) for item in value]
+
+
+def monitor_from_option(data: dict[str, Any]) -> DepartureMonitor:
+    """Build a monitor from serialized Home Assistant option data."""
+    return DepartureMonitor.model_validate(
+        {
+            "monitor_id": data.get(CONF_MONITOR_ID),
+            "name": data.get(CONF_NAME),
+            "stop_id": data.get(CONF_STOP_ID),
+            "line_id": data.get(CONF_LINE_ID),
+            "destination": data.get(CONF_DESTINATION),
+            "limit": data.get(CONF_LIMIT, 5),
+        }
+    )
 
 
 def monitors_to_json(monitors: list[DepartureMonitor] | Any) -> str:
@@ -99,14 +96,3 @@ def normalize_monitors_option(value: str) -> list[dict[str, Any]]:
     """Validate and normalize the options-flow monitor payload."""
     monitors = parse_monitors(value)
     return [monitor_to_option(monitor) for monitor in monitors]
-
-
-__all__ = [
-    "DepartureMonitor",
-    "monitor_to_option",
-    "monitors_from_entry",
-    "monitors_to_json",
-    "normalize_monitors_option",
-    "parse_monitors",
-    "realtime_stop_id",
-]

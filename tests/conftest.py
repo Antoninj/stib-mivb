@@ -4,6 +4,9 @@ from unittest.mock import patch
 
 import pytest
 
+from custom_components.stib_mivb.domain.datasets import DatasetPage
+from custom_components.stib_mivb.domain.models import WaitingTime
+
 pytest_plugins = "pytest_homeassistant_custom_component"
 
 
@@ -31,11 +34,20 @@ def skip_notifications_fixture():
 def bypass_get_data_fixture():
     """Skip calls to get data from API."""
     with patch(
-        "custom_components.stib_mivb.StibMivbApiClient.async_get_data",
-        return_value={
-            "results": [{"stop_name": "Central Station", "waiting_time": 5}],
-            "total_count": 1,
-        },
+        "custom_components.stib_mivb.adapters.stib.api_client.StibMivbApiClient.async_get_data",
+        return_value=DatasetPage(
+            results=[
+                WaitingTime(
+                    stop_id="3751",
+                    stop_name="Central Station",
+                    line_id=None,
+                    destination=None,
+                    minutes=5,
+                    expected_arrival=None,
+                )
+            ],
+            total_count=1,
+        ),
     ):
         yield
 
@@ -44,10 +56,12 @@ def bypass_get_data_fixture():
 @pytest.fixture(name="error_on_auth")
 def error_on_auth_fixture():
     """Simulate auth failure when retrieving data from API."""
-    from custom_components.stib_mivb.api import StibMivbAuthError
+    from custom_components.stib_mivb.adapters.stib.api_client import (
+        StibMivbAuthError,
+    )
 
     with patch(
-        "custom_components.stib_mivb.StibMivbApiClient.async_get_data",
+        "custom_components.stib_mivb.adapters.stib.api_client.StibMivbApiClient.async_get_data",
         side_effect=StibMivbAuthError("auth"),
     ):
         yield
@@ -58,10 +72,10 @@ def error_on_auth_fixture():
 @pytest.fixture(name="error_on_get_data")
 def error_get_data_fixture():
     """Simulate error when retrieving data from API."""
-    from custom_components.stib_mivb.api import StibMivbApiError
+    from custom_components.stib_mivb.adapters.stib.api_client import StibMivbApiError
 
     with patch(
-        "custom_components.stib_mivb.StibMivbApiClient.async_get_data",
+        "custom_components.stib_mivb.adapters.stib.api_client.StibMivbApiClient.async_get_data",
         side_effect=StibMivbApiError("error"),
     ):
         yield

@@ -72,6 +72,9 @@ uv run pre-commit run --all-files
 uv run pytest
 ```
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the local development workflow and
+[docs/](docs/) for longer-form integration notes.
+
 ## HACS
 
 The repository is structured as a HACS custom integration under `custom_components/stib_mivb`.

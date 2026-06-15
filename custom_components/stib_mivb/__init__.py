@@ -15,7 +15,11 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.httpx_client import get_async_client
 from homeassistant.helpers.typing import ConfigType
 
-from .api import StibMivbApiClient, StibMivbApiError, StibMivbAuthError
+from .adapters.stib.api_client import (
+    StibMivbApiClient,
+    StibMivbApiError,
+    StibMivbAuthError,
+)
 from .const import CONF_API_KEY, DOMAIN, PLATFORMS, STARTUP_MESSAGE
 from .coordinator import StibMivbDataUpdateCoordinator
 from .repairs import (

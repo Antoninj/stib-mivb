@@ -1,13 +1,12 @@
-"""Build setup choices from STIB-MIVB static datasets."""
+"""Discovery use cases for setup flows."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
 
-from .api import StibMivbApiClient
-from .models import Stop
-from .parsers import parse_stops, parse_stops_by_line
+from ..domain.datasets import DatasetPage
+from ..domain.models import Stop, StopsByLine
+from ..ports import TransitGateway
 
 STATIC_DATA_LIMIT = 1000
 
@@ -81,39 +80,75 @@ class StibMivbDiscoveryData:
         return None
 
 
-async def async_get_discovery_data(api: StibMivbApiClient) -> StibMivbDiscoveryData:
+async def async_get_discovery_data(api: TransitGateway) -> StibMivbDiscoveryData:
     """Fetch static datasets and build setup choices."""
     line_payload = await api.async_get_stops_by_line(limit=STATIC_DATA_LIMIT)
     stop_payload = await _async_fetch_all_stop_details(api)
-    return build_discovery_data(
-        parse_stops_by_line(line_payload),
-        parse_stops(stop_payload),
+    return build_discovery_data(line_payload.results, stop_payload.results)
+
+
+async def query_stop_details(
+    gateway: TransitGateway,
+    *,
+    stop_id: str | None,
+    name: str | None,
+    limit: int,
+) -> DatasetPage[Stop]:
+    """Query stop details for an ad hoc request."""
+    page = await gateway.async_get_stop_details(stop_id=stop_id, limit=limit)
+    stops = [
+        stop
+        for stop in page.results
+        if _matches_name(stop.name, name)
+    ]
+    return DatasetPage(results=stops[:limit], total_count=page.total_count)
+
+
+async def query_stops_by_line(
+    gateway: TransitGateway,
+    *,
+    line_id: str,
+    direction: str | None,
+    destination: str | None,
+    limit: int,
+) -> DatasetPage[StopsByLine]:
+    """Query line sequences for an ad hoc request."""
+    page = await gateway.async_get_stops_by_line(
+        line_id=line_id,
+        limit=limit,
     )
+    line_sequences = [
+        line_sequence
+        for line_sequence in page.results
+        if _matches_text(line_sequence.direction, direction)
+        and _matches_text(line_sequence.destination, destination)
+    ]
+    return DatasetPage(results=line_sequences[:limit], total_count=page.total_count)
 
 
-async def _async_fetch_all_stop_details(api: StibMivbApiClient) -> dict[str, Any]:
+async def _async_fetch_all_stop_details(api: TransitGateway) -> DatasetPage[Stop]:
     """Fetch all stop details with pagination."""
     offset = 0
-    results: list[dict[str, Any]] = []
+    results: list[Stop] = []
     total_count = 0
     while True:
         payload = await api.async_get_stop_details(
             limit=STATIC_DATA_LIMIT,
             offset=offset,
         )
-        page_results = payload.get("results", [])
-        if not isinstance(page_results, list):
-            page_results = []
-        results.extend(page_results)
-        total_count = int(payload.get("total_count", len(results)))
-        if len(results) >= total_count or not page_results:
+        results.extend(payload.results)
+        total_count = payload.total_count or len(results)
+        if len(results) >= total_count or not payload.results:
             break
         offset += STATIC_DATA_LIMIT
 
-    return {"results": results, "total_count": total_count}
+    return DatasetPage(results=results, total_count=total_count)
 
 
-def build_discovery_data(line_sequences, stops: list[Stop]) -> StibMivbDiscoveryData:
+def build_discovery_data(
+    line_sequences: list[StopsByLine],
+    stops: list[Stop],
+) -> StibMivbDiscoveryData:
     """Build setup choices from parsed static datasets."""
     stop_names = {stop.stop_id: stop.name for stop in stops}
     directions_by_line: dict[str, list[DirectionChoice]] = {}
@@ -173,6 +208,16 @@ def direction_label(direction: DirectionChoice) -> str:
     return _direction_label(direction)
 
 
+def _matches_name(value: str | None, needle: str | None) -> bool:
+    if not needle:
+        return True
+    return bool(value and needle.casefold() in value.casefold())
+
+
+def _matches_text(value: str | None, needle: str | None) -> bool:
+    if not needle:
+        return True
+    return bool(value and needle.casefold() in value.casefold())
 def _natural_sort_key(value: str) -> tuple[int, int | str]:
     if value.isdigit():
         return (0, int(value))
