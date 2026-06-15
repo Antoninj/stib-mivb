@@ -1,7 +1,13 @@
 """Tests for static setup discovery data."""
 
-from custom_components.stib_mivb.discovery import build_discovery_data, direction_label
-from custom_components.stib_mivb.parsers import parse_stops, parse_stops_by_line
+from custom_components.stib_mivb.adapters.stib.parsers import (
+    parse_stops,
+    parse_stops_by_line,
+)
+from custom_components.stib_mivb.application.discovery import (
+    build_discovery_data,
+    direction_label,
+)
 
 
 def test_build_discovery_data():

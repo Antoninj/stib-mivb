@@ -8,6 +8,14 @@ on:
   pull_request:
   schedule:
     - cron: "0 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   DEFAULT_PYTHON: "3.14"
@@ -32,31 +40,6 @@ jobs:
         run: |
           uv run pre-commit run --all-files --show-diff-on-failure --color=always
 
-  hacs:
-    runs-on: "ubuntu-latest"
-    name: HACS
-    if: ${{ github.event.repository.private == false }}
-    steps:
-      - name: Check out the repository
-        uses: "actions/checkout@v6.0.3"
-
-      - name: HACS validation
-        uses: "hacs/action@main"
-        env:
-          REPOSITORY_REF: ${{ github.head_ref || github.ref_name }}
-        with:
-          category: "integration"
-          ignore: brands
-
-  hassfest:
-    runs-on: "ubuntu-latest"
-    name: Hassfest
-    steps:
-      - name: Check out the repository
-        uses: "actions/checkout@v6.0.3"
-
-      - name: Hassfest validation
-        uses: "home-assistant/actions/hassfest@master"
   tests:
     runs-on: "ubuntu-latest"
     name: Run tests

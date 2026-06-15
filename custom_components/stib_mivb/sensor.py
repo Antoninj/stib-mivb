@@ -15,9 +15,8 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import ATTRIBUTION, DOMAIN
 from .coordinator import StibMivbDataUpdateCoordinator
+from .domain.models import DepartureMonitor, WaitingTime, realtime_stop_id
 from .entity import StibMivbEntity
-from .models import WaitingTime
-from .monitors import DepartureMonitor, realtime_stop_id
 
 
 async def async_setup_entry(

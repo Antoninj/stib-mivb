@@ -3,11 +3,13 @@
 import httpx
 import pytest
 
-from custom_components.stib_mivb.api import (
+from custom_components.stib_mivb.adapters.stib.api_client import (
     StibMivbApiClient,
     StibMivbApiError,
     StibMivbAuthError,
 )
+from custom_components.stib_mivb.domain.datasets import DatasetPage
+from custom_components.stib_mivb.domain.models import Stop, WaitingTime
 
 
 def _transport(
@@ -30,7 +32,13 @@ async def test_api():
                     200,
                     {
                         "results": [
-                            {"stop_name": "Central Station", "waiting_time": 5}
+                            {
+                                "pointid": "123",
+                                "stop_name": "Central Station",
+                                "lineid": "1",
+                                "destination": "Stockel",
+                                "waiting_time": 5,
+                            }
                         ],
                         "total_count": 1,
                     },
@@ -57,22 +65,38 @@ async def test_api():
         ),
     )
 
-    assert await api.async_get_data() == {
-        "results": [{"stop_name": "Central Station", "waiting_time": 5}],
-        "total_count": 1,
-    }
-    assert await api.async_get_travellers_information() == {
-        "results": [{"message": "Service update"}],
-        "total_count": 1,
-    }
-    assert await api.async_get_stop_details() == {
-        "results": [{"stop_name": "Central Station", "stop_id": "123"}],
-        "total_count": 1,
-    }
-    assert await api.async_get_shape_files() == {
-        "results": [{"dataset": "shape-files"}],
-        "total_count": 1,
-    }
+    assert await api.async_get_data() == DatasetPage(
+        results=[
+            WaitingTime(
+                stop_id="123",
+                stop_name="Central Station",
+                line_id="1",
+                destination="Stockel",
+                minutes=5,
+                expected_arrival=None,
+            )
+        ],
+        total_count=1,
+    )
+    assert await api.async_get_travellers_information() == DatasetPage(
+        results=[{"message": "Service update"}],
+        total_count=1,
+    )
+    assert await api.async_get_stop_details() == DatasetPage(
+        results=[
+            Stop(
+                stop_id="123",
+                name="Central Station",
+                latitude=None,
+                longitude=None,
+            )
+        ],
+        total_count=1,
+    )
+    assert await api.async_get_shape_files() == DatasetPage(
+        results=[{"dataset": "shape-files"}],
+        total_count=1,
+    )
 
 
 async def test_api_auth_error():

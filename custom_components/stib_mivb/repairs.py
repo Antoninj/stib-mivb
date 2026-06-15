@@ -11,7 +11,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.httpx_client import get_async_client
 
-from .api import StibMivbApiClient, StibMivbApiError, StibMivbAuthError
+from .adapters.stib.api_client import (
+    StibMivbApiClient,
+    StibMivbApiError,
+    StibMivbAuthError,
+)
 from .const import CONF_API_KEY, DOMAIN
 
 INVALID_API_KEY_ISSUE = "invalid_api_key"

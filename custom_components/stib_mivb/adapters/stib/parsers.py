@@ -5,8 +5,13 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from .models import LinePoint, Stop, StopsByLine, WaitingTime
-from .payloads import DatasetResponse, StopRecord, StopsByLineRecord, WaitingTimeRecord
+from ...domain.models import LinePoint, Stop, StopsByLine, WaitingTime
+from .payloads import (
+    DatasetResponse,
+    StopRecord,
+    StopsByLineRecord,
+    WaitingTimeRecord,
+)
 
 
 def parse_stops(payload: dict[str, Any]) -> list[Stop]:

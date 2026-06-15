@@ -9,13 +9,21 @@ from homeassistant.helpers import selector
 from homeassistant.helpers.httpx_client import get_async_client
 from pydantic import ValidationError
 
-from .api import StibMivbApiClient, StibMivbApiError, StibMivbAuthError
+from .adapters.ha.monitor_options import (
+    monitor_from_form,
+    monitor_to_option,
+    monitors_from_entry,
+)
+from .adapters.stib.api_client import (
+    StibMivbApiClient,
+    StibMivbApiError,
+    StibMivbAuthError,
+)
+from .application.discovery import async_get_discovery_data, direction_label
 from .const import (
     CONF_ADD_ANOTHER,
     CONF_API_KEY,
-    CONF_DESTINATION,
     CONF_EDIT_MONITOR,
-    CONF_LIMIT,
     CONF_LINE_ID,
     CONF_MONITOR_ID,
     CONF_MONITORS,
@@ -25,11 +33,7 @@ from .const import (
     CONF_STOP_ID,
     DOMAIN,
 )
-from .discovery import async_get_discovery_data, direction_label
-from .monitors import DepartureMonitor, monitor_to_option, monitors_from_entry
-
-DEFAULT_LIMIT = 5
-MAX_LIMIT = 50
+from .flow_helpers import details_schema, monitor_default_name, monitor_schema
 
 
 class StibMivbFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
@@ -207,7 +211,7 @@ class StibMivbFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             return await self.async_step_line()
         stop = self._selected_stop()
         default_name = self._unique_monitor_name(
-            _monitor_default_name(
+            monitor_default_name(
                 line_id=direction.line_id,
                 stop_name=stop.name if stop else None,
                 stop_id=self._selected_stop_id,
@@ -229,7 +233,7 @@ class StibMivbFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="details",
-            data_schema=_details_schema(
+            data_schema=details_schema(
                 default_name=default_name,
                 default_destination="",
             ),
@@ -301,11 +305,9 @@ class StibMivbFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             return None
 
         try:
-            return DepartureMonitor.model_validate(
-                {
-                    CONF_MONITOR_ID: uuid4().hex,
-                    **user_input,
-                }
+            return monitor_from_form(
+                user_input,
+                monitor_id=user_input.get(CONF_MONITOR_ID) or uuid4().hex,
             )
         except ValidationError:
             self._errors["base"] = "invalid_monitor"
@@ -340,7 +342,7 @@ class StibMivbFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         """Show the departure monitor form."""
         return self.async_show_form(
             step_id="monitor",
-            data_schema=_monitor_schema(),
+            data_schema=monitor_schema(),
             errors=self._errors,
         )
 
@@ -456,7 +458,7 @@ class StibMivbOptionsFlowHandler(config_entries.OptionsFlow):
 
         return self.async_show_form(
             step_id="edit_monitor",
-            data_schema=_details_schema(
+            data_schema=details_schema(
                 default_name=monitor.name,
                 default_destination=monitor.destination or "",
                 default_limit=monitor.limit,
@@ -565,7 +567,7 @@ class StibMivbOptionsFlowHandler(config_entries.OptionsFlow):
             return await self.async_step_line()
         stop = self._selected_stop()
         default_name = self._unique_monitor_name(
-            _monitor_default_name(
+            monitor_default_name(
                 line_id=direction.line_id,
                 stop_name=stop.name if stop else None,
                 stop_id=self._selected_stop_id,
@@ -587,7 +589,7 @@ class StibMivbOptionsFlowHandler(config_entries.OptionsFlow):
 
         return self.async_show_form(
             step_id="details",
-            data_schema=_details_schema(
+            data_schema=details_schema(
                 default_name=default_name,
                 default_destination="",
             ),
@@ -685,11 +687,9 @@ class StibMivbOptionsFlowHandler(config_entries.OptionsFlow):
             return None
 
         try:
-            return DepartureMonitor.model_validate(
-                {
-                    CONF_MONITOR_ID: uuid4().hex,
-                    **user_input,
-                }
+            return monitor_from_form(
+                user_input,
+                monitor_id=user_input.get(CONF_MONITOR_ID) or uuid4().hex,
             )
         except ValidationError:
             self._errors["base"] = "invalid_monitor"
@@ -699,66 +699,6 @@ class StibMivbOptionsFlowHandler(config_entries.OptionsFlow):
         """Show the departure monitor form."""
         return self.async_show_form(
             step_id="user",
-            data_schema=_monitor_schema(),
+            data_schema=monitor_schema(),
             errors=self._errors,
         )
-
-
-def _monitor_schema() -> vol.Schema:
-    """Return the monitor setup form schema."""
-    return vol.Schema(
-        {
-            vol.Optional(CONF_NAME, default=""): selector.TextSelector(),
-            vol.Optional(CONF_STOP_ID, default=""): selector.TextSelector(),
-            vol.Optional(CONF_LINE_ID, default=""): selector.TextSelector(),
-            vol.Optional(CONF_DESTINATION, default=""): selector.TextSelector(),
-            vol.Optional(CONF_LIMIT, default=DEFAULT_LIMIT): selector.NumberSelector(
-                selector.NumberSelectorConfig(
-                    min=1,
-                    max=MAX_LIMIT,
-                    mode=selector.NumberSelectorMode.BOX,
-                )
-            ),
-            vol.Optional(CONF_ADD_ANOTHER, default=False): selector.BooleanSelector(),
-        }
-    )
-
-
-def _details_schema(
-    *,
-    default_name: str,
-    default_destination: str,
-    default_limit: int = DEFAULT_LIMIT,
-) -> vol.Schema:
-    """Return the selected monitor confirmation schema."""
-    return vol.Schema(
-        {
-            vol.Required(CONF_NAME, default=default_name): selector.TextSelector(),
-            vol.Optional(
-                CONF_DESTINATION,
-                default=default_destination,
-            ): selector.TextSelector(),
-            vol.Optional(CONF_LIMIT, default=default_limit): selector.NumberSelector(
-                selector.NumberSelectorConfig(
-                    min=1,
-                    max=MAX_LIMIT,
-                    mode=selector.NumberSelectorMode.BOX,
-                )
-            ),
-        }
-    )
-
-
-def _monitor_default_name(
-    *,
-    line_id: str,
-    stop_name: str | None,
-    stop_id: str | None,
-    destination: str | None,
-) -> str:
-    """Return a human-friendly default monitor name."""
-    stop_label = stop_name or stop_id or "Unknown stop"
-    parts = [line_id, stop_label]
-    if destination:
-        parts.append(destination)
-    return " - ".join(parts)

@@ -13,7 +13,9 @@ from homeassistant.core import (
 )
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
-from .api import StibMivbApiError, StibMivbAuthError
+from .adapters.stib.api_client import StibMivbApiError, StibMivbAuthError
+from .application.discovery import query_stop_details, query_stops_by_line
+from .application.waiting_times import query_waiting_times
 from .const import (
     CONF_DESTINATION,
     CONF_DIRECTION,
@@ -26,7 +28,6 @@ from .const import (
     SERVICE_GET_STOPS_BY_LINE,
     SERVICE_GET_WAITING_TIMES,
 )
-from .parsers import parse_stops, parse_stops_by_line, parse_waiting_times
 from .repairs import (
     async_create_invalid_api_key_issue,
     async_delete_invalid_api_key_issue,
@@ -115,8 +116,11 @@ async def _async_get_waiting_times(call: ServiceCall) -> ServiceResponse:
     limit = call.data[CONF_LIMIT]
 
     try:
-        payload = await coordinator.api.async_get_waiting_times(
-            where=_build_where(pointid=stop_id, lineid=line_id),
+        page = await query_waiting_times(
+            coordinator.api,
+            stop_id=stop_id,
+            line_id=line_id,
+            destination=destination,
             limit=limit,
         )
     except StibMivbAuthError as exception:
@@ -128,22 +132,14 @@ async def _async_get_waiting_times(call: ServiceCall) -> ServiceResponse:
         ) from exception
 
     async_delete_invalid_api_key_issue(call.hass, coordinator.entry)
-    departures = parse_waiting_times(payload)
-    if destination:
-        departures = [
-            departure
-            for departure in departures
-            if departure.destination
-            and destination.casefold() in departure.destination.casefold()
-        ]
 
     return cast(
         ServiceResponse,
         {
             "departures": [
-                departure.model_dump(mode="json") for departure in departures[:limit]
+                departure.model_dump(mode="json") for departure in page.results
             ],
-            "total_count": payload["total_count"],
+            "total_count": page.total_count,
         },
     )
 
@@ -156,8 +152,10 @@ async def _async_get_stop_details(call: ServiceCall) -> ServiceResponse:
     limit = call.data[CONF_LIMIT]
 
     try:
-        payload = await coordinator.api.async_get_stop_details(
-            where=_build_where(id=stop_id),
+        page = await query_stop_details(
+            coordinator.api,
+            stop_id=stop_id,
+            name=name,
             limit=limit,
         )
     except StibMivbAuthError as exception:
@@ -169,19 +167,12 @@ async def _async_get_stop_details(call: ServiceCall) -> ServiceResponse:
         ) from exception
 
     async_delete_invalid_api_key_issue(call.hass, coordinator.entry)
-    stops = parse_stops(payload)
-    if name:
-        stops = [
-            stop
-            for stop in stops
-            if stop.name and name.casefold() in stop.name.casefold()
-        ]
 
     return cast(
         ServiceResponse,
         {
-            "stops": [stop.model_dump(mode="json") for stop in stops[:limit]],
-            "total_count": payload["total_count"],
+            "stops": [stop.model_dump(mode="json") for stop in page.results],
+            "total_count": page.total_count,
         },
     )
 
@@ -195,8 +186,11 @@ async def _async_get_stops_by_line(call: ServiceCall) -> ServiceResponse:
     limit = call.data[CONF_LIMIT]
 
     try:
-        payload = await coordinator.api.async_get_stops_by_line(
-            where=_build_where(lineid=line_id),
+        page = await query_stops_by_line(
+            coordinator.api,
+            line_id=line_id,
+            direction=direction,
+            destination=destination,
             limit=limit,
         )
     except StibMivbAuthError as exception:
@@ -208,30 +202,14 @@ async def _async_get_stops_by_line(call: ServiceCall) -> ServiceResponse:
         ) from exception
 
     async_delete_invalid_api_key_issue(call.hass, coordinator.entry)
-    line_sequences = parse_stops_by_line(payload)
-    if direction:
-        line_sequences = [
-            line_sequence
-            for line_sequence in line_sequences
-            if line_sequence.direction
-            and direction.casefold() in line_sequence.direction.casefold()
-        ]
-    if destination:
-        line_sequences = [
-            line_sequence
-            for line_sequence in line_sequences
-            if line_sequence.destination
-            and destination.casefold() in line_sequence.destination.casefold()
-        ]
 
     return cast(
         ServiceResponse,
         {
             "lines": [
-                line_sequence.model_dump(mode="json")
-                for line_sequence in line_sequences[:limit]
+                line_sequence.model_dump(mode="json") for line_sequence in page.results
             ],
-            "total_count": payload["total_count"],
+            "total_count": page.total_count,
         },
     )
 
@@ -241,18 +219,3 @@ def _get_first_coordinator(hass: HomeAssistant):
     if not coordinators:
         raise ServiceValidationError("No STIB-MIVB config entry is loaded.")
     return next(iter(coordinators.values()))
-
-
-def _build_where(**filters_by_field: str | None) -> str | None:
-    filters = []
-    for field, value in filters_by_field.items():
-        if value:
-            filters.append(f"{field}={_quote_value(value)}")
-    return " AND ".join(filters) if filters else None
-
-
-def _quote_value(value: str) -> str:
-    if value.isdigit():
-        return value
-    escaped_value = value.replace('"', '\\"')
-    return f'"{escaped_value}"'

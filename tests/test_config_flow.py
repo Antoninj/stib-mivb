@@ -7,7 +7,7 @@ from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.stib_mivb.api import StibMivbApiError
+from custom_components.stib_mivb.adapters.stib.api_client import StibMivbApiError
 from custom_components.stib_mivb.const import (
     CONF_ADD_ANOTHER,
     CONF_DESTINATION,
@@ -22,6 +22,8 @@ from custom_components.stib_mivb.const import (
     CONF_STOP_ID,
     DOMAIN,
 )
+from custom_components.stib_mivb.domain.datasets import DatasetPage
+from custom_components.stib_mivb.domain.models import LinePoint, Stop, StopsByLine
 
 from .const import MOCK_CONFIG
 
@@ -50,28 +52,41 @@ def bypass_discovery_data_fixture():
     """Return static discovery payloads during config flow tests."""
     with (
         patch(
-            "custom_components.stib_mivb.api.StibMivbApiClient.async_get_stops_by_line",
-            return_value={
-                "results": [
-                    {
-                        "destination": '{"fr":"NEERPEDE"}',
-                        "direction": "Suburb",
-                        "lineid": "T81",
-                        "points": '[{"id":"3751","order":1},{"id":"3752","order":2}]',
-                    }
+            "custom_components.stib_mivb.adapters.stib.api_client.StibMivbApiClient.async_get_stops_by_line",
+            return_value=DatasetPage(
+                results=[
+                    StopsByLine(
+                        line_id="T81",
+                        direction="Suburb",
+                        destination="NEERPEDE",
+                        points=[
+                            LinePoint(stop_id="3751", order=1),
+                            LinePoint(stop_id="3752", order=2),
+                        ],
+                    )
                 ],
-                "total_count": 1,
-            },
+                total_count=1,
+            ),
         ),
         patch(
-            "custom_components.stib_mivb.api.StibMivbApiClient.async_get_stop_details",
-            return_value={
-                "results": [
-                    {"id": "3751", "name": '{"fr":"ESPLANADE"}'},
-                    {"id": "3752", "name": '{"fr":"OTHER STOP"}'},
+            "custom_components.stib_mivb.adapters.stib.api_client.StibMivbApiClient.async_get_stop_details",
+            return_value=DatasetPage(
+                results=[
+                    Stop(
+                        stop_id="3751",
+                        name="ESPLANADE",
+                        latitude=None,
+                        longitude=None,
+                    ),
+                    Stop(
+                        stop_id="3752",
+                        name="OTHER STOP",
+                        latitude=None,
+                        longitude=None,
+                    ),
                 ],
-                "total_count": 2,
-            },
+                total_count=2,
+            ),
         ),
     ):
         yield
@@ -81,7 +96,7 @@ def bypass_discovery_data_fixture():
 def error_on_discovery_data_fixture():
     """Simulate static discovery data being unavailable."""
     with patch(
-        "custom_components.stib_mivb.api.StibMivbApiClient.async_get_stops_by_line",
+        "custom_components.stib_mivb.adapters.stib.api_client.StibMivbApiClient.async_get_stops_by_line",
         side_effect=StibMivbApiError("error"),
     ):
         yield

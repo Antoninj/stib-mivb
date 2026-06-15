@@ -12,9 +12,14 @@ from custom_components.stib_mivb import (
     async_reload_entry,
     async_setup_entry,
 )
-from custom_components.stib_mivb.api import StibMivbApiError, StibMivbAuthError
+from custom_components.stib_mivb.adapters.stib.api_client import (
+    StibMivbApiError,
+    StibMivbAuthError,
+)
 from custom_components.stib_mivb.const import DOMAIN
 from custom_components.stib_mivb.coordinator import StibMivbDataUpdateCoordinator
+from custom_components.stib_mivb.domain.datasets import DatasetPage
+from custom_components.stib_mivb.domain.models import WaitingTime
 from custom_components.stib_mivb.repairs import INVALID_API_KEY_ISSUE
 
 from .const import MOCK_CONFIG
@@ -163,23 +168,19 @@ async def test_coordinator_parses_waiting_times(hass):
     )
     api_client = Mock()
     api_client.async_get_data = AsyncMock(
-        return_value={
-            "results": [
-                {
-                    "pointid": "8122",
-                    "stop_name": "Central Station",
-                    "lineid": "1",
-                    "destination": "Gare de l'Ouest",
-                    "passingtimes": [
-                        {
-                            "message": "3",
-                            "expectedArrivalTime": "2026-06-12T10:03:00+00:00",
-                        }
-                    ],
-                }
+        return_value=DatasetPage(
+            results=[
+                WaitingTime(
+                    stop_id="8122",
+                    stop_name="Central Station",
+                    line_id="1",
+                    destination="Gare de l'Ouest",
+                    minutes=3,
+                    expected_arrival=None,
+                )
             ],
-            "total_count": 1,
-        }
+            total_count=1,
+        )
     )
     coordinator = StibMivbDataUpdateCoordinator(
         hass,
