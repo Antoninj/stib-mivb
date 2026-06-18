@@ -23,7 +23,7 @@ jobs:
     name: Hassfest
     steps:
       - name: Check out the repository
-        uses: "actions/checkout@v6.0.3"
+        uses: "actions/checkout@v7.0.0"
 
       - name: Hassfest validation
         uses: "home-assistant/actions/hassfest@master"
