@@ -31,7 +31,7 @@ from .repairs import (
     async_create_invalid_api_key_issue,
     async_delete_invalid_api_key_issue,
 )
-from .schema import vol
+from .schema_validation import vol
 
 DEFAULT_LIMIT = 5
 MAX_LIMIT = 50

@@ -33,7 +33,7 @@ from .const import (
     DOMAIN,
 )
 from .flow_helpers import details_schema, monitor_default_name, monitor_schema
-from .schema import vol
+from .schema_validation import vol
 
 
 class StibMivbFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):

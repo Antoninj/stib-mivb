@@ -16,7 +16,7 @@ from .adapters.stib.api_client import (
     StibMivbAuthError,
 )
 from .const import CONF_API_KEY, DOMAIN
-from .schema import vol
+from .schema_validation import vol
 
 INVALID_API_KEY_ISSUE = "invalid_api_key"
 
