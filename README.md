@@ -68,6 +68,7 @@ Sensor attributes include:
 - `departures`
 
 Existing monitors can be removed or edited from the integration options flow.
+See the [user guide][user-guide] for monitor setup and troubleshooting.
 
 ## Services
 
@@ -122,3 +123,4 @@ This project was generated from [@oncleben31](https://github.com/oncleben31)'s [
 [ruff]: https://github.com/astral-sh/ruff
 [ruff-shield]: https://img.shields.io/badge/lint%20%26%20format-ruff-46a7f5.svg?style=for-the-badge
 [user_profile]: https://github.com/antoninj
+[user-guide]: https://github.com/Antoninj/stib-mivb/blob/master/docs/README.md
