@@ -40,7 +40,6 @@ class StibMivbFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     """Config flow for stib_mivb."""
 
     VERSION = 1
-    CONNECTION_CLASS = config_entries.CONN_CLASS_CLOUD_POLL
 
     def __init__(self):
         """Initialize."""
@@ -347,7 +346,7 @@ class StibMivbFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         )
 
 
-class StibMivbOptionsFlowHandler(config_entries.OptionsFlow):
+class StibMivbOptionsFlowHandler(config_entries.OptionsFlowWithReload):
     """Config flow options handler for stib_mivb."""
 
     def __init__(self):

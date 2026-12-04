@@ -26,8 +26,9 @@ and exposes services for ad hoc stop, line, and waiting-time queries.
 
 [![Open STIB-MIVB in your Home Assistant Marketplace][marketplace-badge]][marketplace-link]
 
-Open the repository with the button above, then select **Install**. If prompted
-to add the custom repository first, confirm and then install it.
+Open the repository with the button above. If it is outside the default catalog,
+connect GitHub under **Settings → Marketplace** when prompted and add it as a
+custom repository. Select **Install**.
 
 For a manual installation, copy `custom_components/stib_mivb` from the latest
 release into the `custom_components` folder in your Home Assistant configuration
@@ -44,13 +45,18 @@ directory and restart Home Assistant.
 4. Confirm the sensor name, destination filter, and number of departures to keep.
 5. Add more monitors or finish setup.
 
-The setup flow helps you choose a line, direction, and stop from the available
-STIB-MIVB data.
+If guided setup can't load the stop list, use the manual form to enter a sensor
+name and STIB-MIVB stop ID. You can also enter a line ID and destination filter.
+
+If a previously working API key is rejected, go to **Settings → System →
+Repairs**, open **STIB-MIVB API key rejected**, and enter a replacement key.
 
 ## Sensors
 
 Each configured monitor creates one sensor. The sensor state is the number of
-minutes until the next matching departure.
+minutes until the next matching departure. A destination filter matches part
+of the destination name regardless of case. If no departure matches, the sensor
+is `unknown` and its departure list is empty.
 
 Sensor attributes include:
 
