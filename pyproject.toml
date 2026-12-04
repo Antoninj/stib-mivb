@@ -6,20 +6,14 @@ readme = "README.md"
 requires-python = ">=3.14.2"
 license = "MIT"
 authors = [{ name = "Antonin Jousson" }]
-dependencies = [
-    "httpx2",
-    "pydantic",
-]
+dependencies = ["pydantic"]
 
 [dependency-groups]
 dev = [
-    "homeassistant>=2026.12.0",
     "pre-commit>=4.7.0",
-    "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "pytest-homeassistant>=2026.12.0",
     "pytest-timeout>=2.4.0",
-    "pytest-xdist>=3.8.0",
     "ruff>=0.17.6",
     "ty>=1.1.0",
 ]

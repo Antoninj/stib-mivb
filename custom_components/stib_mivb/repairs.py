@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import cast
 
+import probatio as vol
 from homeassistant.components.repairs import RepairsFlow, RepairsFlowResult
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -16,7 +17,6 @@ from .adapters.stib.api_client import (
     StibMivbAuthError,
 )
 from .const import CONF_API_KEY, DOMAIN
-from .schema_validation import vol
 
 INVALID_API_KEY_ISSUE = "invalid_api_key"
 
