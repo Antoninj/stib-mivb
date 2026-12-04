@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from enum import StrEnum
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx
 
@@ -12,6 +12,12 @@ from ...domain.datasets import DatasetPage
 from ...domain.models import Stop, StopsByLine, WaitingTime
 from ...ports import TransitGateway
 from .parsers import parse_stops, parse_stops_by_line, parse_waiting_times
+
+if TYPE_CHECKING:
+    # Newer Home Assistant versions alias httpx to httpx2 at runtime.
+    from httpx2 import AsyncClient as HomeAssistantAsyncClient
+else:
+    HomeAssistantAsyncClient = httpx.AsyncClient
 
 DEFAULT_BASE_URL = (
     "https://api-management-opendata-production.azure-api.net/api/datasets/stibmivb"
@@ -47,7 +53,7 @@ class StibMivbApiClient(TransitGateway):
         api_key: str,
         base_url: str = DEFAULT_BASE_URL,
         transport: httpx.AsyncBaseTransport | None = None,
-        client: httpx.AsyncClient | None = None,
+        client: httpx.AsyncClient | HomeAssistantAsyncClient | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
         self._headers = {

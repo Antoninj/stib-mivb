@@ -1,5 +1,6 @@
 """Shared entity helpers for STIB-MIVB."""
 
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import ATTRIBUTION, DOMAIN, NAME, VERSION
@@ -11,12 +12,12 @@ class StibMivbEntity(CoordinatorEntity):
         self.config_entry = config_entry
 
         self._attr_unique_id = config_entry.entry_id
-        self._attr_device_info = {
-            "identifiers": {(DOMAIN, self.config_entry.entry_id)},
-            "name": NAME,
-            "model": VERSION,
-            "manufacturer": NAME,
-        }
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, self.config_entry.entry_id)},
+            name=NAME,
+            model=VERSION,
+            manufacturer=NAME,
+        )
 
     @property
     def device_state_attributes(self):

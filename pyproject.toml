@@ -13,15 +13,15 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "homeassistant>=2026.6.0",
-    "pre-commit>=4.1.0",
-    "pytest>=8.0.0",
-    "pytest-cov>=6.0.0",
-    "pytest-homeassistant-custom-component>=0.13.109",
-    "pytest-timeout>=2.3.0",
-    "pytest-xdist>=3.6.0",
-    "ruff>=0.15.16",
-    "ty>=0.0.18",
+    "homeassistant>=2026.12.0",
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "pytest-homeassistant>=2026.12.0",
+    "pytest-timeout>=2.4.0",
+    "pytest-xdist>=3.8.0",
+    "ruff>=0.17.6",
+    "ty>=1.1.0",
 ]
 
 [tool.uv]
@@ -54,8 +54,10 @@ known-first-party = ["custom_components.stib_mivb", "tests"]
 include = ["custom_components/stib_mivb"]
 
 [tool.pytest.ini_options]
-addopts = "-qq --cov=custom_components.stib_mivb"
+# Let Home Assistant install its httpx alias before respx is imported.
+addopts = "-p no:respx -qq --cov=custom_components.stib_mivb"
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 console_output_style = "count"
 testpaths = ["tests"]
 
