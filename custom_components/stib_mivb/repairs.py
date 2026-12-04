@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.httpx_client import get_async_client
 
+from ._schema_compat import vol
 from .adapters.stib.api_client import (
     StibMivbApiClient,
     StibMivbApiError,
