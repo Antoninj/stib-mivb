@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import cast
 
-import voluptuous as vol
 from homeassistant.core import (
     HomeAssistant,
     ServiceCall,
@@ -32,6 +31,7 @@ from .repairs import (
     async_create_invalid_api_key_issue,
     async_delete_invalid_api_key_issue,
 )
+from .schema_validation import vol
 
 DEFAULT_LIMIT = 5
 MAX_LIMIT = 50

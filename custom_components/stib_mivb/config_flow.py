@@ -2,7 +2,6 @@
 
 from uuid import uuid4
 
-import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector
@@ -34,6 +33,7 @@ from .const import (
     DOMAIN,
 )
 from .flow_helpers import details_schema, monitor_default_name, monitor_schema
+from .schema_validation import vol
 
 
 class StibMivbFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
