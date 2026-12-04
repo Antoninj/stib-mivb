@@ -1,6 +1,6 @@
 """Tests for STIB-MIVB api."""
 
-import httpx
+import httpx2
 import pytest
 
 from custom_components.stib_mivb.adapters.stib.api_client import (
@@ -14,12 +14,12 @@ from custom_components.stib_mivb.domain.models import Stop, WaitingTime
 
 def _transport(
     responses: dict[str, tuple[int, dict]],
-) -> httpx.MockTransport:
-    def _handler(request: httpx.Request) -> httpx.Response:
+) -> httpx2.MockTransport:
+    def _handler(request: httpx2.Request) -> httpx2.Response:
         status_code, body = responses[str(request.url)]
-        return httpx.Response(status_code, json=body)
+        return httpx2.Response(status_code, json=body)
 
-    return httpx.MockTransport(_handler)
+    return httpx2.MockTransport(_handler)
 
 
 async def test_api():
@@ -120,10 +120,10 @@ async def test_api_auth_error():
 async def test_api_timeout_error(caplog):
     """Test API timeout handling."""
 
-    async def _handler(request: httpx.Request) -> httpx.Response:
-        raise httpx.TimeoutException("timeout", request=request)
+    async def _handler(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.TimeoutException("timeout", request=request)
 
-    api = StibMivbApiClient("test_api_key", transport=httpx.MockTransport(_handler))
+    api = StibMivbApiClient("test_api_key", transport=httpx2.MockTransport(_handler))
 
     with pytest.raises(StibMivbApiError):
         await api.async_get_data()
@@ -137,10 +137,10 @@ async def test_api_timeout_error(caplog):
 async def test_api_http_error():
     """Test API HTTP error handling."""
 
-    async def _handler(request: httpx.Request) -> httpx.Response:
-        raise httpx.ConnectError("connection failed", request=request)
+    async def _handler(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ConnectError("connection failed", request=request)
 
-    api = StibMivbApiClient("test_api_key", transport=httpx.MockTransport(_handler))
+    api = StibMivbApiClient("test_api_key", transport=httpx2.MockTransport(_handler))
 
     with pytest.raises(StibMivbApiError):
         await api.async_get_data()

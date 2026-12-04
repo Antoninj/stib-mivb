@@ -3,7 +3,7 @@
 from unittest.mock import patch
 
 from homeassistant import data_entry_flow
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.stib_mivb.adapters.stib.api_client import StibMivbAuthError
 from custom_components.stib_mivb.const import CONF_API_KEY, DOMAIN
