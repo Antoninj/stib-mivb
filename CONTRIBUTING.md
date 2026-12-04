@@ -56,3 +56,18 @@ uv run pytest --timeout=9 --durations=10 -n auto -p no:sugar tests
 ```
 
 Keep changes scoped to one behavior or maintenance task where possible.
+
+## Marketplace Releases
+
+1. Set the release version in `custom_components/stib_mivb/manifest.json`.
+   Keep the minimum Home Assistant version in `hacs.json` and the README in sync.
+2. On the public repository, verify that HACS and Hassfest pass for the release
+   commit. The HACS workflow runs all checks once the repository is public.
+3. Publish a full GitHub release. For the first release, use tag `0.1.0` to match
+   the current integration manifest.
+4. Verify that the Marketplace link in the README opens the repository and that
+   the released integration can be installed and configured.
+5. For inclusion in the default catalog, follow the
+   [Marketplace catalog guide](https://contributors.home-assistant.io/marketplace/guides/catalog/).
+   Add `Antoninj/stib-mivb` to the sorted `integration` list in your fork of
+   `hacs/default`. Include links to the release and the passing HACS and Hassfest runs.
