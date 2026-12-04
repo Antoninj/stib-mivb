@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from enum import StrEnum
-from typing import Any
+from typing import Annotated, Any, TypedDict
 
 import httpx2
+from pydantic import Field, Json, TypeAdapter, ValidationError
 
 from ...domain.datasets import DatasetPage
 from ...domain.models import Stop, StopsByLine, WaitingTime
@@ -19,6 +21,14 @@ DEFAULT_BASE_URL = (
 TIMEOUT = 10
 
 _LOGGER: logging.Logger = logging.getLogger(__package__)
+
+
+class _DatasetEnvelope(TypedDict):
+    results: list[Any] | Json[list[Any]]
+    total_count: Annotated[int, Field(ge=0)]
+
+
+_DATASET_ENVELOPE = TypeAdapter(_DatasetEnvelope)
 
 
 class Dataset(StrEnum):
@@ -78,10 +88,7 @@ class StibMivbApiClient(TransitGateway):
             limit=limit,
             offset=offset,
         )
-        return DatasetPage(
-            results=parse_waiting_times(payload),
-            total_count=payload["total_count"],
-        )
+        return _parse_page(payload, parse_waiting_times)
 
     async def async_get_travellers_information(
         self,
@@ -110,10 +117,7 @@ class StibMivbApiClient(TransitGateway):
             limit=limit,
             offset=offset,
         )
-        return DatasetPage(
-            results=parse_stops(payload),
-            total_count=payload["total_count"],
-        )
+        return _parse_page(payload, parse_stops)
 
     async def async_get_stops_by_line(
         self,
@@ -129,10 +133,7 @@ class StibMivbApiClient(TransitGateway):
             limit=limit,
             offset=offset,
         )
-        return DatasetPage(
-            results=parse_stops_by_line(payload),
-            total_count=payload["total_count"],
-        )
+        return _parse_page(payload, parse_stops_by_line)
 
     async def async_get_shape_files(self) -> DatasetPage[dict[str, Any]]:
         """Fetch shape-files metadata."""
@@ -198,10 +199,23 @@ class StibMivbApiClient(TransitGateway):
 
         if not isinstance(data, dict):
             raise StibMivbApiError("Unexpected API response.")
-        if "results" not in data or "total_count" not in data:
-            raise StibMivbApiError("Unexpected dataset response.")
+        try:
+            envelope = _DATASET_ENVELOPE.validate_python(data)
+        except ValidationError as exception:
+            raise StibMivbApiError("Unexpected dataset response.") from exception
 
-        return data
+        return {**data, **envelope}
+
+
+def _parse_page[T](
+    payload: dict[str, Any],
+    parse_results: Callable[[dict[str, Any]], list[T]],
+) -> DatasetPage[T]:
+    try:
+        results = parse_results(payload)
+    except ValidationError as exception:
+        raise StibMivbApiError("Error parsing dataset records.") from exception
+    return DatasetPage(results=results, total_count=payload["total_count"])
 
 
 def _build_where(**filters_by_field: str | None) -> str | None:

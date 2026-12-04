@@ -93,14 +93,17 @@ def parse_waiting_times(payload: dict[str, Any]) -> list[WaitingTime]:
 def _parse_passtimes(item: WaitingTimeRecord) -> list[WaitingTime]:
     waiting_times: list[WaitingTime] = []
     for passing_time in item.passing_times:
+        minutes = passing_time.minutes
+        if minutes is None:
+            minutes = _minutes_until(passing_time.expected_arrival)
+
         waiting_times.append(
             WaitingTime(
                 stop_id=item.stop_id,
                 stop_name=item.stop_name,
                 line_id=passing_time.line_id or item.line_id,
                 destination=passing_time.destination or item.destination,
-                minutes=passing_time.minutes
-                or _minutes_until(passing_time.expected_arrival),
+                minutes=minutes,
                 expected_arrival=passing_time.expected_arrival,
             )
         )

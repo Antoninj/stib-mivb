@@ -1,45 +1,62 @@
 # STIB-MIVB
 
+<!-- ha-marketplace:exclude-start -->
+
 [![License][license-shield]](LICENSE)
 [![pre-commit][pre-commit-shield]][pre-commit]
 [![Ruff][ruff-shield]][ruff]
-[![hacs][hacsbadge]][hacs]
 [![Project Maintenance][maintenance-shield]][user_profile]
+
+<!-- ha-marketplace:exclude-end -->
 
 Custom Home Assistant integration for STIB-MIVB transit data.
 
 This integration creates Home Assistant sensors for Brussels STIB-MIVB departures
 and exposes services for ad hoc stop, line, and waiting-time queries.
 
-The integration is still in early development and is not ready for broad general
-use yet.
-
 ## Requirements
 
-You need Home Assistant 2026.12.0 or later and a Belgian Mobility open-data API
-key. The key is sent as the `bmc-partner-key` header when querying the STIB-MIVB
-datasets.
+- Home Assistant 2026.12.0 or later.
+- An API key from the [Belgian Mobility developer portal][api-portal] with access
+  to the STIB-MIVB datasets.
+
+<!-- ha-marketplace:exclude-start -->
+
+## Install from the Marketplace
+
+[![Open STIB-MIVB in your Home Assistant Marketplace][marketplace-badge]][marketplace-link]
+
+Open the repository with the button above. If it is outside the default catalog,
+connect GitHub under **Settings → Marketplace** when prompted and add it as a
+custom repository. Select **Install**.
+
+For a manual installation, copy `custom_components/stib_mivb` from the latest
+release into the `custom_components` folder in your Home Assistant configuration
+directory and restart Home Assistant.
+
+<!-- ha-marketplace:exclude-end -->
 
 ## Setup
 
-1. Install the custom integration under `custom_components/stib_mivb`.
-2. Restart Home Assistant.
-3. Add the `STIB-MIVB` integration from the Home Assistant integrations UI.
-4. Enter your Belgian Mobility API key.
-5. Configure departure monitors with the guided setup flow:
-   - choose a line
-   - choose a destination/direction
-   - choose a stop
-   - confirm the sensor name, destination filter, and number of departures to keep
-6. Add more monitors or finish setup.
+1. In Home Assistant, go to **Settings → Devices & services → Add integration**
+   and select **STIB-MIVB**.
+2. Enter your Belgian Mobility API key.
+3. Choose a line, direction, and stop for your first departure monitor.
+4. Confirm the sensor name, destination filter, and number of departures to keep.
+5. Add more monitors or finish setup.
 
-The setup flow helps you choose a line, direction, and stop from the available
-STIB-MIVB data.
+If guided setup can't load the stop list, use the manual form to enter a sensor
+name and STIB-MIVB stop ID. You can also enter a line ID and destination filter.
+
+If a previously working API key is rejected, go to **Settings → System →
+Repairs**, open **STIB-MIVB API key rejected**, and enter a replacement key.
 
 ## Sensors
 
 Each configured monitor creates one sensor. The sensor state is the number of
-minutes until the next matching departure.
+minutes until the next matching departure. A destination filter matches part
+of the destination name regardless of case. If no departure matches, the sensor
+is `unknown` and its departure list is empty.
 
 Sensor attributes include:
 
@@ -63,6 +80,12 @@ The integration registers these response-only services:
 These services can be used for ad hoc discovery or automations without creating
 a persistent sensor.
 
+## Data source
+
+Departure data comes from STIB-MIVB via the [Belgian Mobility Open Data Portal][data-portal].
+
+<!-- ha-marketplace:exclude-start -->
+
 ## Development
 
 This project uses [uv](https://docs.astral.sh/uv/) for local dependency management.
@@ -76,11 +99,7 @@ uv run pytest
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the local development workflow and
 [docs/](docs/) for longer-form integration notes.
 
-## HACS
-
-The repository is structured as a HACS custom integration under `custom_components/stib_mivb`.
-
-The integration is not ready for general use yet.
+<!-- ha-marketplace:exclude-end -->
 
 ## License
 
@@ -92,8 +111,10 @@ This project was generated from [@oncleben31](https://github.com/oncleben31)'s [
 
 ---
 
-[hacs]: https://hacs.xyz
-[hacsbadge]: https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge
+[api-portal]: https://api-management-opendata-production.developer.azure-api.net/signin
+[data-portal]: https://data.belgianmobility.io/en/data.html?agency=stibmivb
+[marketplace-badge]: https://my.home-assistant.io/badges/marketplace_repository.svg
+[marketplace-link]: https://my.home-assistant.io/redirect/marketplace_repository/?owner=Antoninj&repository=stib-mivb&category=integration
 [license-shield]: https://img.shields.io/badge/license-MIT-green.svg?style=for-the-badge
 [maintenance-shield]: https://img.shields.io/badge/maintainer-%40antoninj-blue.svg?style=for-the-badge
 [pre-commit]: https://github.com/pre-commit/pre-commit

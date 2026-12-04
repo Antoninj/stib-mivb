@@ -28,7 +28,9 @@ SCAN_INTERVAL = timedelta(seconds=30)
 _LOGGER: logging.Logger = logging.getLogger(__package__)
 
 
-class StibMivbDataUpdateCoordinator(DataUpdateCoordinator[list[WaitingTime]]):
+class StibMivbDataUpdateCoordinator(
+    DataUpdateCoordinator[dict[str, list[WaitingTime]]]
+):
     """Manage fetching waiting-time data from the API."""
 
     def __init__(
@@ -51,7 +53,7 @@ class StibMivbDataUpdateCoordinator(DataUpdateCoordinator[list[WaitingTime]]):
             update_interval=SCAN_INTERVAL,
         )
 
-    async def _async_update_data(self) -> list[WaitingTime]:
+    async def _async_update_data(self) -> dict[str, list[WaitingTime]]:
         """Update data via library."""
         try:
             data = await self._async_get_waiting_times()
@@ -66,6 +68,6 @@ class StibMivbDataUpdateCoordinator(DataUpdateCoordinator[list[WaitingTime]]):
         async_delete_invalid_api_key_issue(self.hass, self.entry)
         return data
 
-    async def _async_get_waiting_times(self) -> list[WaitingTime]:
+    async def _async_get_waiting_times(self) -> dict[str, list[WaitingTime]]:
         """Fetch waiting times for configured monitors."""
         return await load_monitor_waiting_times(self.api, self.monitors)

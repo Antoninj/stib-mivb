@@ -43,6 +43,7 @@ def bypass_setup_fixture():
             "custom_components.stib_mivb.async_setup_entry",
             return_value=True,
         ),
+        patch("custom_components.stib_mivb.async_unload_entry", return_value=True),
     ):
         yield
 

@@ -4,19 +4,24 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from homeassistant.config_entries import ConfigEntryAuthFailed, ConfigEntryState
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.stib_mivb import (
-    async_reload_entry,
-    async_setup_entry,
-)
+from custom_components.stib_mivb import async_setup_entry
 from custom_components.stib_mivb.adapters.stib.api_client import (
     StibMivbApiError,
     StibMivbAuthError,
 )
-from custom_components.stib_mivb.const import DOMAIN
+from custom_components.stib_mivb.const import (
+    CONF_LINE_ID,
+    CONF_MONITOR_ID,
+    CONF_MONITORS,
+    CONF_NAME,
+    CONF_STOP_ID,
+    DOMAIN,
+)
 from custom_components.stib_mivb.coordinator import StibMivbDataUpdateCoordinator
 from custom_components.stib_mivb.domain.datasets import DatasetPage
 from custom_components.stib_mivb.domain.models import WaitingTime
@@ -154,7 +159,20 @@ async def test_coordinator_update_errors(hass):
 
 async def test_coordinator_parses_waiting_times(hass):
     """Test coordinator exposes typed waiting-time data."""
-    config_entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG, entry_id="test")
+    config_entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=MOCK_CONFIG,
+        options={
+            CONF_MONITORS: [
+                {
+                    CONF_MONITOR_ID: "central",
+                    CONF_NAME: "Central Station",
+                    CONF_STOP_ID: "8122",
+                    CONF_LINE_ID: "1",
+                }
+            ]
+        },
+    )
     config_entry.add_to_hass(hass)
     issue_id = f"{INVALID_API_KEY_ISSUE}_{config_entry.entry_id}"
     ir.async_create_issue(
@@ -167,7 +185,7 @@ async def test_coordinator_parses_waiting_times(hass):
         translation_key=INVALID_API_KEY_ISSUE,
     )
     api_client = Mock()
-    api_client.async_get_data = AsyncMock(
+    api_client.async_get_waiting_times = AsyncMock(
         return_value=DatasetPage(
             results=[
                 WaitingTime(
@@ -191,18 +209,44 @@ async def test_coordinator_parses_waiting_times(hass):
     data = await coordinator._async_update_data()
 
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
-    assert len(data) == 1
-    assert data[0].stop_id == "8122"
-    assert data[0].stop_name == "Central Station"
-    assert data[0].line_id == "1"
-    assert data[0].destination == "Gare de l'Ouest"
-    assert data[0].minutes == 3
+    assert len(data["central"]) == 1
+    [departure] = data["central"]
+    assert departure.stop_id == "8122"
+    assert departure.stop_name == "Central Station"
+    assert departure.line_id == "1"
+    assert departure.destination == "Gare de l'Ouest"
+    assert departure.minutes == 3
 
 
-async def test_async_reload_entry(hass, bypass_get_data):
-    """Test the explicit reload helper."""
-    config_entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG, entry_id="test")
-    config_entry.add_to_hass(hass)
+async def test_options_flow_reloads_entry_once(hass, bypass_get_data):
+    """Saving options reloads the config entry once without leaving listeners."""
+    entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
 
-    assert await hass.config_entries.async_setup(config_entry.entry_id)
-    await async_reload_entry(hass, config_entry)
+    with (
+        patch(
+            "custom_components.stib_mivb.config_flow.async_get_discovery_data",
+            side_effect=StibMivbApiError("offline"),
+        ),
+        patch.object(
+            hass.config_entries, "async_reload", wraps=hass.config_entries.async_reload
+        ) as reload_entry,
+    ):
+        for name in ("", "Central Station"):
+            result = await hass.config_entries.options.async_init(entry.entry_id)
+            with patch(
+                "custom_components.stib_mivb.StibMivbApiClient.async_get_waiting_times",
+                return_value=DatasetPage(),
+            ):
+                result = await hass.config_entries.options.async_configure(
+                    result["flow_id"],
+                    {CONF_NAME: name, CONF_STOP_ID: "8122" if name else ""},
+                )
+                assert result["type"] is FlowResultType.CREATE_ENTRY
+                await hass.async_block_till_done()
+            reload_entry.assert_awaited_once_with(entry.entry_id)
+            reload_entry.reset_mock()
+            assert entry.state is ConfigEntryState.LOADED
+            assert not entry.update_listeners
+    assert len(hass.data[DOMAIN][entry.entry_id].monitors) == 1

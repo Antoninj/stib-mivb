@@ -2,9 +2,6 @@ name: HACS
 
 on:
   push:
-    branches:
-      - master
-      - dev
   pull_request:
   schedule:
     - cron: "0 0 * * *"
@@ -32,4 +29,3 @@ jobs:
           REPOSITORY_REF: ${{ github.head_ref || github.ref_name }}
         with:
           category: "integration"
-          ignore: brands

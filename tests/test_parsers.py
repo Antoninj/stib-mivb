@@ -128,6 +128,7 @@ def test_parse_passtimes_payload():
                     "lineid": "5",
                     "destination": "Erasme",
                     "passingtimes": [
+                        {"message": "0"},
                         {
                             "message": "8",
                             "expectedArrivalTime": "2026-06-12T10:08:00+00:00",
@@ -143,7 +144,7 @@ def test_parse_passtimes_payload():
         }
     )
 
-    assert [waiting_time.minutes for waiting_time in waiting_times] == [3, 8]
+    assert [waiting_time.minutes for waiting_time in waiting_times] == [0, 3, 8]
     assert waiting_times[0].stop_id == "8122"
     assert waiting_times[0].stop_name == "Gare Centrale"
     assert waiting_times[0].line_id == "5"

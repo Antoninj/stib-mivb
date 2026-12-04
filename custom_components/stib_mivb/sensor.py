@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import cast
-
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
@@ -15,7 +13,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import ATTRIBUTION, DOMAIN
 from .coordinator import StibMivbDataUpdateCoordinator
-from .domain.models import DepartureMonitor, WaitingTime, realtime_stop_id
+from .domain.models import DepartureMonitor
 from .entity import StibMivbEntity
 
 
@@ -67,7 +65,7 @@ class StibMivbDepartureSensor(StibMivbEntity, SensorEntity):
 
     def _update_departure_state(self) -> None:
         """Update the sensor value and its departure metadata together."""
-        departures = self._matching_departures
+        departures = (self.coordinator.data or {}).get(self._monitor.monitor_id, [])
         next_departure = departures[0] if departures else None
         self._attr_native_value = next_departure.minutes if next_departure else None
         self._attr_extra_state_attributes = {
@@ -86,29 +84,3 @@ class StibMivbDepartureSensor(StibMivbEntity, SensorEntity):
                 departure.model_dump(mode="json") for departure in departures
             ],
         }
-
-    @property
-    def _matching_departures(self) -> list[WaitingTime]:
-        data = cast(list[WaitingTime], self.coordinator.data or [])
-        monitor_stop_id = realtime_stop_id(self._monitor.stop_id)
-        departures = [
-            departure
-            for departure in data
-            if departure.stop_id is not None
-            and realtime_stop_id(departure.stop_id) == monitor_stop_id
-            and (
-                self._monitor.line_id is None
-                or departure.line_id == self._monitor.line_id
-            )
-        ]
-        if self._monitor.destination:
-            filtered_departures = [
-                departure
-                for departure in departures
-                if departure.destination is not None
-                and self._monitor.destination.casefold()
-                in departure.destination.casefold()
-            ]
-            if filtered_departures:
-                departures = filtered_departures
-        return departures[: self._monitor.limit]

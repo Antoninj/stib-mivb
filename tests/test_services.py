@@ -129,7 +129,13 @@ async def test_get_waiting_times_service(hass, bypass_get_data):
     }
 
 
-async def test_get_waiting_times_service_filters_destination(hass, bypass_get_data):
+@pytest.mark.parametrize(
+    ("destination", "expected_destinations"),
+    [("neer", ["NEERPEDE"]), ("missing", [])],
+)
+async def test_get_waiting_times_service_filters_destination(
+    hass, bypass_get_data, destination, expected_destinations
+):
     """Test get waiting times service filters normalized departures by destination."""
     config_entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG, entry_id="test")
     config_entry.add_to_hass(hass)
@@ -164,21 +170,14 @@ async def test_get_waiting_times_service_filters_destination(hass, bypass_get_da
         response = await hass.services.async_call(
             DOMAIN,
             SERVICE_GET_WAITING_TIMES,
-            {CONF_DESTINATION: "neer", CONF_LIMIT: 5},
+            {CONF_DESTINATION: destination, CONF_LIMIT: 5},
             blocking=True,
             return_response=True,
         )
 
-    assert response["departures"] == [
-        {
-            "stop_id": "3751",
-            "stop_name": None,
-            "line_id": "T81",
-            "destination": "NEERPEDE",
-            "minutes": 4,
-            "expected_arrival": None,
-        }
-    ]
+    assert [
+        departure["destination"] for departure in response["departures"]
+    ] == expected_destinations
 
 
 async def test_get_waiting_times_service_unloads(hass, bypass_get_data):

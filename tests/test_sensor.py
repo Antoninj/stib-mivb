@@ -99,23 +99,25 @@ async def test_departure_sensor_state_and_attributes(hass, bypass_get_data):
 
     coordinator = hass.data[DOMAIN][config_entry.entry_id]
     coordinator.async_set_updated_data(
-        [
-            WaitingTime(
-                stop_id="3751",
-                stop_name="ESPLANADE",
-                line_id="T81",
-                destination="NEERPEDE",
-                minutes=2,
-                expected_arrival=None,
-            )
-        ]
+        {
+            "monitor_esplanade": [
+                WaitingTime(
+                    stop_id="3751",
+                    stop_name="ESPLANADE",
+                    line_id="T81",
+                    destination="NEERPEDE",
+                    minutes=2,
+                    expected_arrival=None,
+                )
+            ]
+        }
     )
     state = hass.states.get("sensor.stib_mivb_esplanade_t81")
     assert state.state == "2"
     assert state.attributes["departures"][0]["minutes"] == 2
     assert state.attributes["expected_arrival"] is None
 
-    coordinator.async_set_updated_data([])
+    coordinator.async_set_updated_data({})
     state = hass.states.get("sensor.stib_mivb_esplanade_t81")
     assert state.state == "unknown"
     assert state.attributes["departures"] == []
@@ -176,11 +178,11 @@ async def test_departure_sensor_normalizes_realtime_stop_suffix(hass, bypass_get
     assert state.attributes["departures"][0]["stop_id"] == "5462"
 
 
-async def test_departure_sensor_falls_back_when_destination_has_no_match(
+async def test_departure_sensor_is_unknown_when_destination_has_no_match(
     hass,
     bypass_get_data,
 ):
-    """Test stale route-destination defaults do not hide valid stop departures."""
+    """Test departures for another destination do not set the sensor state."""
     config_entry = MockConfigEntry(
         domain=DOMAIN,
         data=MOCK_CONFIG,
@@ -224,9 +226,9 @@ async def test_departure_sensor_falls_back_when_destination_has_no_match(
     state = hass.states.get("sensor.stib_mivb_8_legrand")
 
     assert state is not None
-    assert state.state == "7"
+    assert state.state == "unknown"
     assert state.attributes["destination"] == "ROODEBEEK"
-    assert state.attributes["departures"][0]["destination"] == "BUYL"
+    assert state.attributes["departures"] == []
 
 
 async def test_departure_sensors_share_config_entry_device(hass, bypass_get_data):
@@ -282,3 +284,61 @@ async def test_departure_sensors_share_config_entry_device(hass, bypass_get_data
 
     assert len(devices) == 1
     assert devices[0].identifiers == {(DOMAIN, config_entry.entry_id)}
+
+
+async def test_departure_sensors_share_same_stop_and_line_request(
+    hass, bypass_get_data
+):
+    """Share one API request while applying each monitor's own filter and limit."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=MOCK_CONFIG,
+        options={
+            CONF_MONITORS: [
+                {
+                    CONF_MONITOR_ID: "buyl",
+                    CONF_NAME: "Buyl",
+                    CONF_STOP_ID: "1047F",
+                    CONF_LINE_ID: "8",
+                    CONF_DESTINATION: "buyl",
+                    CONF_LIMIT: 1,
+                },
+                {
+                    CONF_MONITOR_ID: "all",
+                    CONF_NAME: "All",
+                    CONF_STOP_ID: "1047",
+                    CONF_LINE_ID: "8",
+                    CONF_LIMIT: 3,
+                },
+            ],
+        },
+    )
+    entry.add_to_hass(hass)
+    buyl = WaitingTime(
+        stop_id="1047",
+        stop_name=None,
+        line_id="8",
+        destination="BUYL",
+        minutes=7,
+        expected_arrival=None,
+    )
+    roodebeek = buyl.model_copy(update={"destination": "ROODEBEEK", "minutes": 3})
+    with patch(
+        "custom_components.stib_mivb.StibMivbApiClient.async_get_waiting_times",
+        return_value=DatasetPage(results=[buyl, roodebeek], total_count=1),
+    ) as get_waiting_times:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    get_waiting_times.assert_awaited_once_with(stop_id="1047", line_id="8", limit=3)
+    buyl_state = hass.states.get("sensor.stib_mivb_buyl")
+    all_state = hass.states.get("sensor.stib_mivb_all")
+    assert buyl_state.state == "7"
+    assert [item["destination"] for item in buyl_state.attributes["departures"]] == [
+        "BUYL",
+    ]
+    assert all_state.state == "3"
+    assert [item["destination"] for item in all_state.attributes["departures"]] == [
+        "ROODEBEEK",
+        "BUYL",
+    ]

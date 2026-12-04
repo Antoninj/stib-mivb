@@ -144,3 +144,34 @@ async def test_api_http_error():
 
     with pytest.raises(StibMivbApiError):
         await api.async_get_data()
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"results": [], "total_count": "unavailable"},
+        {"results": {}, "total_count": 1},
+        {"results": []},
+    ],
+)
+async def test_api_normalizes_invalid_dataset_responses(body):
+    """Invalid dataset envelopes raise the integration's recoverable API error."""
+    transport = httpx2.MockTransport(lambda request: httpx2.Response(200, json=body))
+    async with httpx2.AsyncClient(transport=transport) as client:
+        api = StibMivbApiClient("test_api_key", client=client)
+        with pytest.raises(StibMivbApiError, match="Unexpected dataset response"):
+            await api.async_get_data()
+
+
+async def test_api_normalizes_encoded_results_and_count():
+    """Preserve support for JSON-encoded results and numeric counts."""
+    transport = httpx2.MockTransport(
+        lambda request: httpx2.Response(
+            200, json={"results": '[{"pointid": "123"}]', "total_count": "1"}
+        )
+    )
+    async with httpx2.AsyncClient(transport=transport) as client:
+        page = await StibMivbApiClient("test_api_key", client=client).async_get_data()
+
+    assert page.total_count == 1
+    assert page.results[0].stop_id == "123"
