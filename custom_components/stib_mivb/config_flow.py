@@ -2,13 +2,13 @@
 
 from uuid import uuid4
 
-import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 from homeassistant.helpers.httpx_client import get_async_client
 from pydantic import ValidationError
 
+from ._schema_compat import vol
 from .adapters.ha.monitor_options import (
     monitor_from_form,
     monitor_to_option,

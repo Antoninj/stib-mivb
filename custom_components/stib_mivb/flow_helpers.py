@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import voluptuous as vol
 from homeassistant.helpers import selector
 
+from ._schema_compat import vol
 from .const import (
     CONF_ADD_ANOTHER,
     CONF_DESTINATION,
