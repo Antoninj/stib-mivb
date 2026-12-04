@@ -97,6 +97,29 @@ async def test_departure_sensor_state_and_attributes(hass, bypass_get_data):
         }
     ]
 
+    coordinator = hass.data[DOMAIN][config_entry.entry_id]
+    coordinator.async_set_updated_data(
+        [
+            WaitingTime(
+                stop_id="3751",
+                stop_name="ESPLANADE",
+                line_id="T81",
+                destination="NEERPEDE",
+                minutes=2,
+                expected_arrival=None,
+            )
+        ]
+    )
+    state = hass.states.get("sensor.stib_mivb_esplanade_t81")
+    assert state.state == "2"
+    assert state.attributes["departures"][0]["minutes"] == 2
+    assert state.attributes["expected_arrival"] is None
+
+    coordinator.async_set_updated_data([])
+    state = hass.states.get("sensor.stib_mivb_esplanade_t81")
+    assert state.state == "unknown"
+    assert state.attributes["departures"] == []
+
 
 async def test_departure_sensor_normalizes_realtime_stop_suffix(hass, bypass_get_data):
     """Test static stop IDs with suffixes match real-time point IDs."""

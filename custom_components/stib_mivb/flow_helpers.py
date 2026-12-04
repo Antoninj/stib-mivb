@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import voluptuous as vol
 from homeassistant.helpers import selector
 
 from .const import (
@@ -13,6 +12,7 @@ from .const import (
     CONF_NAME,
     CONF_STOP_ID,
 )
+from .schema import vol
 
 DEFAULT_LIMIT = 5
 MAX_LIMIT = 50
