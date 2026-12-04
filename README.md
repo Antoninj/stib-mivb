@@ -16,8 +16,9 @@ use yet.
 
 ## Requirements
 
-You need a Belgian Mobility open-data API key. The key is sent as the
-`bmc-partner-key` header when querying the STIB-MIVB datasets.
+You need Home Assistant 2026.12.0 or later and a Belgian Mobility open-data API
+key. The key is sent as the `bmc-partner-key` header when querying the STIB-MIVB
+datasets.
 
 ## Setup
 

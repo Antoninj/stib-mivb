@@ -4,20 +4,14 @@ from __future__ import annotations
 
 import logging
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-import httpx
+import httpx2
 
 from ...domain.datasets import DatasetPage
 from ...domain.models import Stop, StopsByLine, WaitingTime
 from ...ports import TransitGateway
 from .parsers import parse_stops, parse_stops_by_line, parse_waiting_times
-
-if TYPE_CHECKING:
-    # Newer Home Assistant versions alias httpx to httpx2 at runtime.
-    from httpx2 import AsyncClient as HomeAssistantAsyncClient
-else:
-    HomeAssistantAsyncClient = httpx.AsyncClient
 
 DEFAULT_BASE_URL = (
     "https://api-management-opendata-production.azure-api.net/api/datasets/stibmivb"
@@ -52,16 +46,16 @@ class StibMivbApiClient(TransitGateway):
         self,
         api_key: str,
         base_url: str = DEFAULT_BASE_URL,
-        transport: httpx.AsyncBaseTransport | None = None,
-        client: httpx.AsyncClient | HomeAssistantAsyncClient | None = None,
+        transport: httpx2.AsyncBaseTransport | None = None,
+        client: httpx2.AsyncClient | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
         self._headers = {
             "Accept": "application/json",
             "bmc-partner-key": api_key,
         }
-        self._client = client or httpx.AsyncClient(
-            timeout=httpx.Timeout(TIMEOUT),
+        self._client = client or httpx2.AsyncClient(
+            timeout=httpx2.Timeout(TIMEOUT),
             transport=transport,
         )
 
@@ -192,10 +186,10 @@ class StibMivbApiClient(TransitGateway):
             data = response.json()
         except StibMivbApiError:
             raise
-        except httpx.TimeoutException as exception:
+        except httpx2.TimeoutException as exception:
             _LOGGER.error("Timeout fetching information from %s - %s", url, exception)
             raise StibMivbApiError("Timeout fetching information.") from exception
-        except httpx.HTTPError as exception:
+        except httpx2.HTTPError as exception:
             _LOGGER.error("Error fetching information from %s - %s", url, exception)
             raise StibMivbApiError("Error fetching information.") from exception
         except (KeyError, TypeError, ValueError) as exception:

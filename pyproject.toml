@@ -7,8 +7,8 @@ requires-python = ">=3.14.2"
 license = "MIT"
 authors = [{ name = "Antonin Jousson" }]
 dependencies = [
-    "httpx>=0.28.0",
-    "pydantic>=2.0.0",
+    "httpx2",
+    "pydantic",
 ]
 
 [dependency-groups]
