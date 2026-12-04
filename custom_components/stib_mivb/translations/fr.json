@@ -1,0 +1,162 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "STIB-MIVB",
+        "description": "Configurer STIB-MIVB avec votre clé API Belgian Mobility.",
+        "data": {
+          "api_key": "Clé API"
+        }
+      },
+      "monitor": {
+        "title": "Ajouter un suivi de départ",
+        "description": "Créez un capteur de départ. Laissez le nom et l'identifiant d'arrêt vides pour terminer sans ajouter de capteur.",
+        "data": {
+          "name": "Nom du capteur",
+          "stop_id": "Identifiant d'arrêt",
+          "line_id": "Identifiant de ligne",
+          "destination": "Filtre de destination",
+          "limit": "Départs à conserver",
+          "add_another": "Ajouter un autre suivi"
+        }
+      },
+      "line": {
+        "title": "Choisir une ligne",
+        "description": "Sélectionnez la ligne STIB-MIVB pour ce capteur de départ, ou terminez la configuration sans ajouter de capteur.",
+        "data": {
+          "line_id": "Ligne"
+        }
+      },
+      "direction": {
+        "title": "Choisir une direction",
+        "description": "Sélectionnez la destination et la direction à surveiller.",
+        "data": {
+          "selected_direction": "Direction"
+        }
+      },
+      "stop": {
+        "title": "Choisir un arrêt",
+        "description": "Sélectionnez l'arrêt à surveiller pour cette ligne et cette direction.",
+        "data": {
+          "stop_id": "Arrêt"
+        }
+      },
+      "more_monitors": {
+        "title": "Ajouter un autre suivi ?",
+        "data": {
+          "add_another": "Ajouter un autre suivi"
+        }
+      },
+      "details": {
+        "title": "Confirmer le suivi",
+        "description": "Ajustez le nom du capteur, le filtre de destination et le nombre de départs à conserver.",
+        "data": {
+          "name": "Nom du capteur",
+          "destination": "Filtre de destination",
+          "limit": "Départs à conserver"
+        }
+      }
+    },
+    "error": {
+      "auth": "La clé API est invalide.",
+      "cannot_connect": "Impossible de se connecter à l'API Belgian Mobility.",
+      "invalid_monitor": "Saisissez un nom de capteur et un identifiant d'arrêt, ou laissez les deux champs vides pour terminer."
+    },
+    "abort": {
+      "single_instance_allowed": "Une seule instance est autorisée."
+    }
+  },
+  "options": {
+    "step": {
+      "user": {
+        "title": "Ajouter un suivi de départ",
+        "description": "Ajoutez un capteur de départ. Laissez le nom et l'identifiant d'arrêt vides pour conserver les suivis actuels.",
+        "data": {
+          "name": "Nom du capteur",
+          "stop_id": "Identifiant d'arrêt",
+          "line_id": "Identifiant de ligne",
+          "destination": "Filtre de destination",
+          "limit": "Départs à conserver",
+          "add_another": "Ajouter un autre suivi"
+        }
+      },
+      "line": {
+        "title": "Choisir une ligne",
+        "description": "Sélectionnez la ligne STIB-MIVB pour un nouveau capteur de départ, ou conservez les suivis actuels.",
+        "data": {
+          "line_id": "Ligne"
+        }
+      },
+      "direction": {
+        "title": "Choisir une direction",
+        "description": "Sélectionnez la destination et la direction à surveiller.",
+        "data": {
+          "selected_direction": "Direction"
+        }
+      },
+      "stop": {
+        "title": "Choisir un arrêt",
+        "description": "Sélectionnez l'arrêt à surveiller pour cette ligne et cette direction.",
+        "data": {
+          "stop_id": "Arrêt"
+        }
+      },
+      "more_monitors": {
+        "title": "Ajouter un autre suivi ?",
+        "data": {
+          "add_another": "Ajouter un autre suivi"
+        }
+      },
+      "details": {
+        "title": "Confirmer le suivi",
+        "description": "Ajustez le nom du capteur, le filtre de destination et le nombre de départs à conserver.",
+        "data": {
+          "name": "Nom du capteur",
+          "destination": "Filtre de destination",
+          "limit": "Départs à conserver"
+        }
+      },
+      "remove_monitors": {
+        "title": "Gérer les suivis de départ",
+        "description": "Sélectionnez les suivis à supprimer. Vous pouvez aussi ajouter un autre suivi après avoir appliqué les suppressions.",
+        "data": {
+          "remove_monitors": "Supprimer des suivis",
+          "edit_monitor": "Modifier un suivi",
+          "add_another": "Ajouter un autre suivi"
+        }
+      },
+      "edit_monitor": {
+        "title": "Modifier le suivi de départ",
+        "description": "Ajustez le nom du capteur, le filtre de destination et le nombre de départs à conserver.",
+        "data": {
+          "name": "Nom du capteur",
+          "destination": "Filtre de destination",
+          "limit": "Départs à conserver"
+        }
+      }
+    },
+    "error": {
+      "invalid_monitor": "Saisissez un nom de capteur et un identifiant d'arrêt, ou laissez les deux champs vides pour terminer."
+    }
+  },
+  "issues": {
+    "invalid_api_key": {
+      "title": "Clé API STIB-MIVB rejetée",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Mettre à jour la clé API STIB-MIVB",
+            "description": "Saisissez une clé API Belgian Mobility valide pour {entry_title}.",
+            "data": {
+              "api_key": "Clé API"
+            }
+          }
+        },
+        "error": {
+          "auth": "La clé API est invalide.",
+          "cannot_connect": "Impossible de se connecter à l'API Belgian Mobility."
+        }
+      }
+    }
+  }
+}

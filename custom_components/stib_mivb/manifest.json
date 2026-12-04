@@ -1,0 +1,19 @@
+{
+  "domain": "stib_mivb",
+  "name": "STIB-MIVB",
+  "categories": ["vehicles_transport.public_transport"],
+  "codeowners": [
+    "@antoninj"
+  ],
+  "config_flow": true,
+  "connectivity": ["cloud"],
+  "dependencies": [],
+  "documentation": "https://github.com/Antoninj/stib-mivb#readme",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/Antoninj/stib-mivb/issues",
+  "requirements": [
+    "pydantic"
+  ],
+  "version": "0.1.0"
+}
