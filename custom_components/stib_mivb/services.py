@@ -12,7 +12,6 @@ from homeassistant.core import (
 )
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
-from ._schema_compat import vol
 from .adapters.stib.api_client import StibMivbApiError, StibMivbAuthError
 from .application.discovery import query_stop_details, query_stops_by_line
 from .application.waiting_times import query_waiting_times

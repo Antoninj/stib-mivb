@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from homeassistant.helpers import selector
 
-from ._schema_compat import vol
 from .const import (
     CONF_ADD_ANOTHER,
     CONF_DESTINATION,
