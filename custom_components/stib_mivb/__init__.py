@@ -7,21 +7,32 @@ https://github.com/antoninj/stib-mivb
 
 import asyncio
 import logging
+from types import MappingProxyType
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.httpx_client import get_async_client
 from homeassistant.helpers.typing import ConfigType
 
+from .adapters.ha.monitor_options import monitor_to_option, parse_monitors
 from .adapters.stib.api_client import (
     StibMivbApiClient,
     StibMivbApiError,
     StibMivbAuthError,
     StibMivbRateLimitError,
 )
-from .const import CONF_API_KEY, DOMAIN, PLATFORMS, STARTUP_MESSAGE
+from .const import (
+    CONF_API_KEY,
+    CONF_MONITORS,
+    CONFIG_ENTRY_VERSION,
+    DOMAIN,
+    MONITOR_SUBENTRY,
+    PLATFORMS,
+    STARTUP_MESSAGE,
+)
 from .coordinator import RATE_LIMIT_RETRY_INTERVAL, StibMivbDataUpdateCoordinator
 from .repairs import (
     async_create_invalid_api_key_issue,
@@ -36,6 +47,45 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 async def async_setup(hass: HomeAssistant, config: ConfigType):
     """Set up this integration using YAML is not supported."""
+    return True
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Move legacy monitor options to native subentries without changing entity IDs."""
+    if entry.version > CONFIG_ENTRY_VERSION:
+        return False
+    if entry.version != 1:
+        return True
+
+    options = dict(entry.options)
+    monitors = parse_monitors(options.pop(CONF_MONITORS, []))
+    by_unique_id = {
+        subentry.unique_id: subentry
+        for subentry in entry.get_subentries_of_type(MONITOR_SUBENTRY)
+    }
+    registry = er.async_get(hass)
+    for monitor in monitors:
+        subentry = by_unique_id.get(monitor.monitor_id)
+        if subentry is None:
+            subentry = ConfigSubentry(
+                data=MappingProxyType(monitor_to_option(monitor)),
+                subentry_type=MONITOR_SUBENTRY,
+                title=monitor.name,
+                unique_id=monitor.monitor_id,
+            )
+            hass.config_entries.async_add_subentry(entry, subentry)
+            by_unique_id[monitor.monitor_id] = subentry
+        entity_id = registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{entry.entry_id}_{monitor.monitor_id}"
+        )
+        if entity_id is not None:
+            registry.async_update_entity(
+                entity_id, config_subentry_id=subentry.subentry_id
+            )
+
+    hass.config_entries.async_update_entry(
+        entry, options=options, version=CONFIG_ENTRY_VERSION
+    )
     return True
 
 
@@ -71,6 +121,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
     platforms = PLATFORMS if coordinator.monitors else []
     coordinator.platforms.extend(platforms)
     await hass.config_entries.async_forward_entry_setups(entry, platforms)
+    entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
 
     return True
 
@@ -93,3 +144,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             async_unload_services(hass)
 
     return unloaded
+
+
+async def _async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Refresh runtime state after a native subentry or credential change."""
+    await hass.config_entries.async_reload(entry.entry_id)

@@ -55,6 +55,18 @@ class StibMivbDiscoveryData:
     ) -> None:
         self._directions_by_line = directions_by_line
         self._stops_by_direction = stops_by_direction
+        stop_choices: dict[str, StopChoice] = {}
+        self._directions_by_stop: dict[str, list[DirectionChoice]] = {}
+        for directions in directions_by_line.values():
+            for direction in directions:
+                for stop in stops_by_direction[direction.key]:
+                    stop_choices.setdefault(stop.stop_id, stop)
+                    serving = self._directions_by_stop.setdefault(stop.stop_id, [])
+                    if direction not in serving:
+                        serving.append(direction)
+        self.stops = dict(
+            sorted(stop_choices.items(), key=lambda item: item[1].label.casefold())
+        )
         self.lines = [
             LineChoice(line_id=line_id, label=line_id)
             for line_id in sorted(
@@ -71,13 +83,9 @@ class StibMivbDiscoveryData:
         """Return selectable stops for a direction."""
         return self._stops_by_direction.get(direction_key, [])
 
-    def direction_by_key(self, direction_key: str) -> DirectionChoice | None:
-        """Return a direction by key."""
-        for directions in self._directions_by_line.values():
-            for direction in directions:
-                if direction.key == direction_key:
-                    return direction
-        return None
+    def directions_for_stop(self, stop_id: str) -> list[DirectionChoice]:
+        """Return the line and direction choices serving a stop."""
+        return self._directions_by_stop.get(stop_id, [])
 
 
 async def async_get_discovery_data(api: TransitGateway) -> StibMivbDiscoveryData:
@@ -151,7 +159,7 @@ def build_discovery_data(
     stops_by_direction: dict[str, list[StopChoice]] = {}
 
     for sequence in line_sequences:
-        if not sequence.line_id:
+        if not sequence.line_id or not sequence.points:
             continue
 
         key = _direction_key(

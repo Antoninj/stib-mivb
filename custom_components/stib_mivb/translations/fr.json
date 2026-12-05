@@ -2,141 +2,121 @@
   "config": {
     "step": {
       "user": {
-        "title": "STIB-MIVB",
-        "description": "Configurer STIB-MIVB avec votre clé API Belgian Mobility.",
+        "title": "Connecter Belgian Mobility",
+        "description": "Saisissez la clé API utilisée pour accéder aux données STIB-MIVB.",
         "data": {
           "api_key": "Clé API"
-        }
-      },
-      "monitor": {
-        "title": "Ajouter un suivi de départ",
-        "description": "Créez un capteur de départ. Laissez le nom et l'identifiant d'arrêt vides pour terminer sans ajouter de capteur.",
-        "data": {
-          "name": "Nom du capteur",
-          "stop_id": "Identifiant d'arrêt",
-          "line_id": "Identifiant de ligne",
-          "destination": "Filtre de destination",
-          "limit": "Départs à conserver",
-          "add_another": "Ajouter un autre suivi"
-        }
-      },
-      "line": {
-        "title": "Choisir une ligne",
-        "description": "Sélectionnez la ligne STIB-MIVB pour ce capteur de départ, ou terminez la configuration sans ajouter de capteur.",
-        "data": {
-          "line_id": "Ligne"
-        }
-      },
-      "direction": {
-        "title": "Choisir une direction",
-        "description": "Sélectionnez la destination et la direction à surveiller.",
-        "data": {
-          "selected_direction": "Direction"
-        }
-      },
-      "stop": {
-        "title": "Choisir un arrêt",
-        "description": "Sélectionnez l'arrêt à surveiller pour cette ligne et cette direction.",
-        "data": {
-          "stop_id": "Arrêt"
-        }
-      },
-      "more_monitors": {
-        "title": "Ajouter un autre suivi ?",
-        "data": {
-          "add_another": "Ajouter un autre suivi"
-        }
-      },
-      "details": {
-        "title": "Confirmer le suivi",
-        "description": "Ajustez le nom du capteur, le filtre de destination et le nombre de départs à conserver.",
-        "data": {
-          "name": "Nom du capteur",
-          "destination": "Filtre de destination",
-          "limit": "Départs à conserver"
         }
       }
     },
     "error": {
       "auth": "La clé API est invalide.",
-      "cannot_connect": "Impossible de se connecter à l'API Belgian Mobility.",
-      "invalid_monitor": "Saisissez un nom de capteur et un identifiant d'arrêt, ou laissez les deux champs vides pour terminer."
-    },
-    "abort": {
-      "single_instance_allowed": "Une seule instance est autorisée."
+      "cannot_connect": "Impossible de se connecter à l'API Belgian Mobility."
     }
   },
-  "options": {
-    "step": {
-      "user": {
-        "title": "Ajouter un suivi de départ",
-        "description": "Ajoutez un capteur de départ. Laissez le nom et l'identifiant d'arrêt vides pour conserver les suivis actuels.",
-        "data": {
-          "name": "Nom du capteur",
-          "stop_id": "Identifiant d'arrêt",
-          "line_id": "Identifiant de ligne",
-          "destination": "Filtre de destination",
-          "limit": "Départs à conserver",
-          "add_another": "Ajouter un autre suivi"
+  "config_subentries": {
+    "departure_monitor": {
+      "entry_type": "Suivi de départ",
+      "initiate_flow": {
+        "user": "Ajouter un suivi de départ",
+        "reconfigure": "Modifier le suivi de départ"
+      },
+      "step": {
+        "user": {
+          "title": "Ajouter un suivi de départ",
+          "menu_options": {
+            "by_stop": "Rechercher un arrêt",
+            "by_line": "Parcourir les lignes",
+            "manual": "Saisir un identifiant d’arrêt"
+          }
+        },
+        "reconfigure": {
+          "title": "Modifier le suivi de départ",
+          "menu_options": {
+            "details": "Modifier le nom et les options de départ",
+            "by_stop": "Rechercher un arrêt",
+            "by_line": "Parcourir les lignes",
+            "manual": "Saisir un identifiant d’arrêt"
+          }
+        },
+        "by_stop": {
+          "title": "Rechercher un arrêt",
+          "data": {
+            "stop_id": "Nom ou identifiant de l’arrêt"
+          }
+        },
+        "route_at_stop": {
+          "title": "Choisir un itinéraire",
+          "description": "Choisissez une ligne et une direction desservant {stop}.",
+          "data": {
+            "selected_direction": "Ligne et direction"
+          }
+        },
+        "by_line": {
+          "title": "Choisir une ligne",
+          "data": {
+            "line_id": "Ligne"
+          }
+        },
+        "direction": {
+          "title": "Choisir une direction",
+          "data": {
+            "selected_direction": "Direction"
+          }
+        },
+        "stop_on_route": {
+          "title": "Choisir un arrêt",
+          "data": {
+            "stop_id": "Arrêt"
+          }
+        },
+        "details": {
+          "title": "Confirmer le suivi de départ",
+          "description": "Arrêt : {stop} · Ligne : {line}",
+          "data": {
+            "name": "Nom du capteur"
+          },
+          "sections": {
+            "departure_options": {
+              "name": "Options de départ",
+              "data": {
+                "destination": "Filtre de destination",
+                "limit": "Nombre de départs à conserver"
+              },
+              "data_description": {
+                "destination": "Saisissez une partie du nom de la destination affichée dans le flux en temps réel. Laissez vide pour toutes les destinations."
+              }
+            }
+          }
+        },
+        "manual": {
+          "title": "Saisir un identifiant d’arrêt",
+          "data": {
+            "name": "Nom du capteur",
+            "stop_id": "Identifiant de l’arrêt",
+            "line_id": "Identifiant de la ligne"
+          },
+          "data_description": {
+            "line_id": "Laissez vide pour toutes les lignes de cet arrêt."
+          },
+          "sections": {
+            "departure_options": {
+              "name": "Options de départ",
+              "data": {
+                "destination": "Filtre de destination",
+                "limit": "Nombre de départs à conserver"
+              },
+              "data_description": {
+                "destination": "Saisissez une partie du nom de la destination affichée dans le flux en temps réel. Laissez vide pour toutes les destinations."
+              }
+            }
+          }
         }
       },
-      "line": {
-        "title": "Choisir une ligne",
-        "description": "Sélectionnez la ligne STIB-MIVB pour un nouveau capteur de départ, ou conservez les suivis actuels.",
-        "data": {
-          "line_id": "Ligne"
-        }
-      },
-      "direction": {
-        "title": "Choisir une direction",
-        "description": "Sélectionnez la destination et la direction à surveiller.",
-        "data": {
-          "selected_direction": "Direction"
-        }
-      },
-      "stop": {
-        "title": "Choisir un arrêt",
-        "description": "Sélectionnez l'arrêt à surveiller pour cette ligne et cette direction.",
-        "data": {
-          "stop_id": "Arrêt"
-        }
-      },
-      "more_monitors": {
-        "title": "Ajouter un autre suivi ?",
-        "data": {
-          "add_another": "Ajouter un autre suivi"
-        }
-      },
-      "details": {
-        "title": "Confirmer le suivi",
-        "description": "Ajustez le nom du capteur, le filtre de destination et le nombre de départs à conserver.",
-        "data": {
-          "name": "Nom du capteur",
-          "destination": "Filtre de destination",
-          "limit": "Départs à conserver"
-        }
-      },
-      "remove_monitors": {
-        "title": "Gérer les suivis de départ",
-        "description": "Sélectionnez les suivis à supprimer. Vous pouvez aussi ajouter un autre suivi après avoir appliqué les suppressions.",
-        "data": {
-          "remove_monitors": "Supprimer des suivis",
-          "edit_monitor": "Modifier un suivi",
-          "add_another": "Ajouter un autre suivi"
-        }
-      },
-      "edit_monitor": {
-        "title": "Modifier le suivi de départ",
-        "description": "Ajustez le nom du capteur, le filtre de destination et le nombre de départs à conserver.",
-        "data": {
-          "name": "Nom du capteur",
-          "destination": "Filtre de destination",
-          "limit": "Départs à conserver"
-        }
+      "error": {
+        "invalid_monitor": "Saisissez un nom de capteur et un identifiant d’arrêt.",
+        "discovery_unavailable": "La liste des arrêts est indisponible. Saisissez un identifiant d’arrêt pour continuer."
       }
-    },
-    "error": {
-      "invalid_monitor": "Saisissez un nom de capteur et un identifiant d'arrêt, ou laissez les deux champs vides pour terminer."
     }
   },
   "issues": {

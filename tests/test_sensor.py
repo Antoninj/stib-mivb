@@ -44,6 +44,15 @@ async def test_departure_sensor_state_and_attributes(hass, bypass_get_data):
     )
     config_entry.add_to_hass(hass)
 
+    registry = er.async_get(hass)
+    existing_entity = registry.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        "test_monitor_esplanade",
+        config_entry=config_entry,
+        suggested_object_id="tram_to_work",
+    )
+
     with patch(
         "custom_components.stib_mivb.adapters.stib.api_client.StibMivbApiClient.async_get_waiting_times",
         new=AsyncMock(
@@ -71,13 +80,17 @@ async def test_departure_sensor_state_and_attributes(hass, bypass_get_data):
         filters=[("3751", "T81")],
         limit=1000,
     )
-    state = hass.states.get("sensor.stib_mivb_esplanade_t81")
+    state = hass.states.get(existing_entity.entity_id)
     entity_registry = er.async_get(hass)
-    entity_entry = entity_registry.async_get("sensor.stib_mivb_esplanade_t81")
+    entity_entry = entity_registry.async_get(existing_entity.entity_id)
 
     assert state is not None
     assert entity_entry is not None
     assert entity_entry.unique_id == "test_monitor_esplanade"
+    assert entity_entry.entity_id == "sensor.tram_to_work"
+    [subentry] = config_entry.subentries.values()
+    assert entity_entry.config_subentry_id == subentry.subentry_id
+    assert subentry.unique_id == "monitor_esplanade"
     assert state.state == "4"
     assert state.attributes["unit_of_measurement"] == "min"
     assert state.attributes["stop_id"] == "3751"
@@ -111,13 +124,13 @@ async def test_departure_sensor_state_and_attributes(hass, bypass_get_data):
             ]
         }
     )
-    state = hass.states.get("sensor.stib_mivb_esplanade_t81")
+    state = hass.states.get(existing_entity.entity_id)
     assert state.state == "2"
     assert state.attributes["departures"][0]["minutes"] == 2
     assert state.attributes["expected_arrival"] is None
 
     coordinator.async_set_updated_data({})
-    state = hass.states.get("sensor.stib_mivb_esplanade_t81")
+    state = hass.states.get(existing_entity.entity_id)
     assert state.state == "unknown"
     assert state.attributes["departures"] == []
 
@@ -230,7 +243,7 @@ async def test_departure_sensor_is_unknown_when_destination_has_no_match(
 
 
 async def test_departure_sensors_share_config_entry_device(hass, bypass_get_data):
-    """Test all monitor sensors are grouped under one integration device."""
+    """Native monitor sensors share the account device."""
     config_entry = MockConfigEntry(
         domain=DOMAIN,
         data=MOCK_CONFIG,
@@ -280,8 +293,13 @@ async def test_departure_sensors_share_config_entry_device(hass, bypass_get_data
     device_registry = dr.async_get(hass)
     devices = dr.async_entries_for_config_entry(device_registry, config_entry.entry_id)
 
-    assert len(devices) == 1
-    assert devices[0].identifiers == {(DOMAIN, config_entry.entry_id)}
+    [device] = devices
+    assert device.identifiers == {(DOMAIN, config_entry.entry_id)}
+    assert device.config_subentry_id is None
+    sensors = er.async_entries_for_device(er.async_get(hass), device.id)
+    assert {sensor.config_subentry_id for sensor in sensors} == set(
+        config_entry.subentries
+    )
 
 
 async def test_departure_sensors_batch_distinct_stops_and_share_matching_filters(

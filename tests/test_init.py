@@ -4,13 +4,12 @@ from unittest.mock import AsyncMock, Mock, call, patch
 
 import pytest
 from homeassistant.config_entries import ConfigEntryAuthFailed, ConfigEntryState
-from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.stib_mivb import async_setup_entry
+from custom_components.stib_mivb import async_migrate_entry, async_setup_entry
 from custom_components.stib_mivb.adapters.stib.api_client import (
     StibMivbApiError,
     StibMivbAuthError,
@@ -180,6 +179,7 @@ async def test_coordinator_parses_waiting_times(hass):
         },
     )
     config_entry.add_to_hass(hass)
+    assert await async_migrate_entry(hass, config_entry)
     issue_id = f"{INVALID_API_KEY_ISSUE}_{config_entry.entry_id}"
     ir.async_create_issue(
         hass,
@@ -221,40 +221,6 @@ async def test_coordinator_parses_waiting_times(hass):
     ]
 
 
-async def test_options_flow_reloads_entry_once(hass, bypass_get_data):
-    """Saving options reloads the config entry once without leaving listeners."""
-    entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG)
-    entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(entry.entry_id)
-
-    with (
-        patch(
-            "custom_components.stib_mivb.config_flow.async_get_discovery_data",
-            side_effect=StibMivbApiError("offline"),
-        ),
-        patch.object(
-            hass.config_entries, "async_reload", wraps=hass.config_entries.async_reload
-        ) as reload_entry,
-    ):
-        for name in ("", "Central Station"):
-            result = await hass.config_entries.options.async_init(entry.entry_id)
-            with patch(
-                "custom_components.stib_mivb.StibMivbApiClient.async_get_waiting_times",
-                return_value=DatasetPage(),
-            ):
-                result = await hass.config_entries.options.async_configure(
-                    result["flow_id"],
-                    {CONF_NAME: name, CONF_STOP_ID: "8122" if name else ""},
-                )
-                assert result["type"] is FlowResultType.CREATE_ENTRY
-                await hass.async_block_till_done()
-            reload_entry.assert_awaited_once_with(entry.entry_id)
-            reload_entry.reset_mock()
-            assert entry.state is ConfigEntryState.LOADED
-            assert not entry.update_listeners
-    assert len(hass.data[DOMAIN][entry.entry_id].monitors) == 1
-
-
 async def test_setup_entry_waits_after_quota_error(hass):
     """The startup credential probe uses the same delay on quota errors."""
     entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG)
@@ -289,6 +255,7 @@ async def test_coordinator_backs_off_until_quota_recovers(hass, caplog):
         },
     )
     entry.add_to_hass(hass)
+    assert await async_migrate_entry(hass, entry)
     api = Mock(
         async_get_waiting_times=AsyncMock(
             side_effect=[
