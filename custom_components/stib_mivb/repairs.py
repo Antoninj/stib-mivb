@@ -6,7 +6,7 @@ from typing import cast
 
 import probatio as vol
 from homeassistant.components.repairs import RepairsFlow, RepairsFlowResult
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.httpx_client import get_async_client
@@ -80,11 +80,12 @@ class InvalidApiKeyRepairFlow(RepairsFlow):
             except StibMivbApiError:
                 errors["base"] = "cannot_connect"
             else:
-                self.hass.config_entries.async_update_entry(
+                changed = self.hass.config_entries.async_update_entry(
                     self.entry,
                     data={**self.entry.data, CONF_API_KEY: api_key},
                 )
-                await self.hass.config_entries.async_reload(self.entry.entry_id)
+                if not changed or self.entry.state is not ConfigEntryState.LOADED:
+                    await self.hass.config_entries.async_reload(self.entry.entry_id)
                 return self.async_create_entry(data={})
 
         return self.async_show_form(

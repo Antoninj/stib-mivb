@@ -2,141 +2,121 @@
   "config": {
     "step": {
       "user": {
-        "title": "STIB-MIVB",
-        "description": "Set up STIB-MIVB with your Belgian Mobility API key.",
+        "title": "Connect Belgian Mobility",
+        "description": "Enter the API key you use to access STIB-MIVB data.",
         "data": {
           "api_key": "API key"
-        }
-      },
-      "monitor": {
-        "title": "Add a departure monitor",
-        "description": "Create a departure sensor. Leave name and stop ID empty to finish setup without adding a sensor.",
-        "data": {
-          "name": "Sensor name",
-          "stop_id": "Stop ID",
-          "line_id": "Line ID",
-          "destination": "Destination filter",
-          "limit": "Departures to keep",
-          "add_another": "Add another monitor"
-        }
-      },
-      "line": {
-        "title": "Choose a line",
-        "description": "Select the STIB-MIVB line for this departure sensor, or finish setup without adding another sensor.",
-        "data": {
-          "line_id": "Line"
-        }
-      },
-      "direction": {
-        "title": "Choose a direction",
-        "description": "Select the destination and direction to monitor.",
-        "data": {
-          "selected_direction": "Direction"
-        }
-      },
-      "stop": {
-        "title": "Choose a stop",
-        "description": "Select the stop to monitor for this line and direction.",
-        "data": {
-          "stop_id": "Stop"
-        }
-      },
-      "more_monitors": {
-        "title": "Add another monitor?",
-        "data": {
-          "add_another": "Add another monitor"
-        }
-      },
-      "details": {
-        "title": "Confirm monitor",
-        "description": "Adjust the sensor name, destination filter, and number of departures to keep.",
-        "data": {
-          "name": "Sensor name",
-          "destination": "Destination filter",
-          "limit": "Departures to keep"
         }
       }
     },
     "error": {
       "auth": "API key is invalid.",
-      "cannot_connect": "Unable to connect to the Belgian Mobility API.",
-      "invalid_monitor": "Enter both a sensor name and stop ID, or leave both empty to finish."
-    },
-    "abort": {
-      "single_instance_allowed": "Only a single instance is allowed."
+      "cannot_connect": "Unable to connect to the Belgian Mobility API."
     }
   },
-  "options": {
-    "step": {
-      "user": {
-        "title": "Add a departure monitor",
-        "description": "Add a departure sensor. Leave name and stop ID empty to keep the current monitors.",
-        "data": {
-          "name": "Sensor name",
-          "stop_id": "Stop ID",
-          "line_id": "Line ID",
-          "destination": "Destination filter",
-          "limit": "Departures to keep",
-          "add_another": "Add another monitor"
+  "config_subentries": {
+    "departure_monitor": {
+      "entry_type": "Departure monitor",
+      "initiate_flow": {
+        "user": "Add departure monitor",
+        "reconfigure": "Edit departure monitor"
+      },
+      "step": {
+        "user": {
+          "title": "Add a departure monitor",
+          "menu_options": {
+            "by_stop": "Search by stop",
+            "by_line": "Browse by line",
+            "manual": "Enter a stop ID"
+          }
+        },
+        "reconfigure": {
+          "title": "Edit departure monitor",
+          "menu_options": {
+            "details": "Edit name and departure options",
+            "by_stop": "Search by stop",
+            "by_line": "Browse by line",
+            "manual": "Enter a stop ID"
+          }
+        },
+        "by_stop": {
+          "title": "Find a stop",
+          "data": {
+            "stop_id": "Stop name or ID"
+          }
+        },
+        "route_at_stop": {
+          "title": "Choose a route",
+          "description": "Choose a line and direction serving {stop}.",
+          "data": {
+            "selected_direction": "Line and direction"
+          }
+        },
+        "by_line": {
+          "title": "Choose a line",
+          "data": {
+            "line_id": "Line"
+          }
+        },
+        "direction": {
+          "title": "Choose a direction",
+          "data": {
+            "selected_direction": "Direction"
+          }
+        },
+        "stop_on_route": {
+          "title": "Choose a stop",
+          "data": {
+            "stop_id": "Stop"
+          }
+        },
+        "details": {
+          "title": "Confirm departure monitor",
+          "description": "Stop: {stop} · Line: {line}",
+          "data": {
+            "name": "Sensor name"
+          },
+          "sections": {
+            "departure_options": {
+              "name": "Departure options",
+              "data": {
+                "destination": "Destination filter",
+                "limit": "Departures to keep"
+              },
+              "data_description": {
+                "destination": "Enter part of the destination name shown in the live feed. Leave blank for all destinations."
+              }
+            }
+          }
+        },
+        "manual": {
+          "title": "Enter a stop ID",
+          "data": {
+            "name": "Sensor name",
+            "stop_id": "Stop ID",
+            "line_id": "Line ID"
+          },
+          "data_description": {
+            "line_id": "Leave blank for all lines at this stop."
+          },
+          "sections": {
+            "departure_options": {
+              "name": "Departure options",
+              "data": {
+                "destination": "Destination filter",
+                "limit": "Departures to keep"
+              },
+              "data_description": {
+                "destination": "Enter part of the destination name shown in the live feed. Leave blank for all destinations."
+              }
+            }
+          }
         }
       },
-      "line": {
-        "title": "Choose a line",
-        "description": "Select the STIB-MIVB line for a new departure sensor, or keep the current monitors.",
-        "data": {
-          "line_id": "Line"
-        }
-      },
-      "direction": {
-        "title": "Choose a direction",
-        "description": "Select the destination and direction to monitor.",
-        "data": {
-          "selected_direction": "Direction"
-        }
-      },
-      "stop": {
-        "title": "Choose a stop",
-        "description": "Select the stop to monitor for this line and direction.",
-        "data": {
-          "stop_id": "Stop"
-        }
-      },
-      "more_monitors": {
-        "title": "Add another monitor?",
-        "data": {
-          "add_another": "Add another monitor"
-        }
-      },
-      "details": {
-        "title": "Confirm monitor",
-        "description": "Adjust the sensor name, destination filter, and number of departures to keep.",
-        "data": {
-          "name": "Sensor name",
-          "destination": "Destination filter",
-          "limit": "Departures to keep"
-        }
-      },
-      "remove_monitors": {
-        "title": "Manage departure monitors",
-        "description": "Select monitors to remove. You can also add another monitor after applying removals.",
-        "data": {
-          "remove_monitors": "Remove monitors",
-          "edit_monitor": "Edit monitor",
-          "add_another": "Add another monitor"
-        }
-      },
-      "edit_monitor": {
-        "title": "Edit departure monitor",
-        "description": "Adjust the sensor name, destination filter, and number of departures to keep.",
-        "data": {
-          "name": "Sensor name",
-          "destination": "Destination filter",
-          "limit": "Departures to keep"
-        }
+      "error": {
+        "invalid_monitor": "Enter a sensor name and a stop ID.",
+        "discovery_unavailable": "The stop list is unavailable. Enter a stop ID to continue."
       }
-    },
-    "error": {
-      "invalid_monitor": "Enter both a sensor name and stop ID, or leave both empty to finish."
     }
   },
   "issues": {

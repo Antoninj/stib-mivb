@@ -38,15 +38,12 @@ directory and restart Home Assistant.
 
 ## Setup
 
-1. In Home Assistant, go to **Settings → Devices & services → Add integration**
-   and select **STIB-MIVB**.
-2. Enter your Belgian Mobility API key.
-3. Choose a line, direction, and stop for your first departure monitor.
-4. Confirm the sensor name, destination filter, and number of departures to keep.
-5. Add more monitors or finish setup.
-
-If guided setup can't load the stop list, use the manual form to enter a sensor
-name and STIB-MIVB stop ID. You can also enter a line ID and destination filter.
+1. In Home Assistant, go to **Settings → Devices & services → Add integration**,
+   select **STIB-MIVB**, and enter your Belgian Mobility API key.
+2. Open the STIB-MIVB integration entry and select **Add departure monitor**.
+3. Search by stop name or ID, browse by line and direction, or enter a stop ID manually.
+4. Confirm the sensor name. Open **Departure options** to set a destination filter
+   or change how many departures to keep.
 
 If a previously working API key is rejected, go to **Settings → System →
 Repairs**, open **STIB-MIVB API key rejected**, and enter a replacement key.
@@ -67,7 +64,7 @@ Sensor attributes include:
 - `expected_arrival`
 - `departures`
 
-Existing monitors can be removed or edited from the integration options flow.
+Use the actions on each monitor row to reconfigure or delete it.
 See the [user guide][user-guide] for monitor setup and troubleshooting.
 
 ## Services

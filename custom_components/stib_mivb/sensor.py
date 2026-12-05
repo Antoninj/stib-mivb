@@ -7,11 +7,14 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorStateClass,
 )
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfTime
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import ATTRIBUTION, DOMAIN
+from .adapters.ha.monitor_options import monitor_from_subentry
+from .const import ATTRIBUTION, DOMAIN, MONITOR_SUBENTRY, NAME, VERSION
 from .coordinator import StibMivbDataUpdateCoordinator
 from .domain.models import DepartureMonitor
 from .entity import StibMivbEntity
@@ -19,17 +22,25 @@ from .entity import StibMivbEntity
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry,
-    async_add_devices: AddEntitiesCallback,
+    entry: ConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up monitor-backed sensors."""
     coordinator: StibMivbDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_devices(
-        [
-            StibMivbDepartureSensor(coordinator, entry, monitor)
-            for monitor in coordinator.monitors
-        ]
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, entry.entry_id)},
+        name=NAME,
+        manufacturer=NAME,
+        model=VERSION,
     )
+    for subentry in entry.get_subentries_of_type(MONITOR_SUBENTRY):
+        sensor = StibMivbDepartureSensor(
+            coordinator, entry, monitor_from_subentry(subentry)
+        )
+        # The sensor belongs to its monitor, while the shared device belongs to the account.
+        sensor.device_entry = device
+        async_add_entities([sensor], config_subentry_id=subentry.subentry_id)
 
 
 class StibMivbDepartureSensor(StibMivbEntity, SensorEntity):
@@ -42,14 +53,13 @@ class StibMivbDepartureSensor(StibMivbEntity, SensorEntity):
     def __init__(
         self,
         coordinator: StibMivbDataUpdateCoordinator,
-        config_entry,
+        config_entry: ConfigEntry,
         monitor: DepartureMonitor,
     ) -> None:
         """Initialize the departure sensor."""
-        super().__init__(coordinator, config_entry)
+        super().__init__(coordinator, config_entry, monitor)
         self._monitor = monitor
         self._attr_name = monitor.name
-        self._attr_unique_id = f"{config_entry.entry_id}_{monitor.monitor_id}"
         self._update_departure_state()
 
     async def async_added_to_hass(self) -> None:
