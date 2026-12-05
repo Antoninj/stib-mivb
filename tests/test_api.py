@@ -1,5 +1,7 @@
 """Tests for STIB-MIVB api."""
 
+import logging
+
 import httpx2
 import pytest
 
@@ -7,6 +9,7 @@ from custom_components.stib_mivb.adapters.stib.api_client import (
     StibMivbApiClient,
     StibMivbApiError,
     StibMivbAuthError,
+    StibMivbRateLimitError,
 )
 from custom_components.stib_mivb.domain.datasets import DatasetPage
 from custom_components.stib_mivb.domain.models import Stop, WaitingTime
@@ -175,3 +178,53 @@ async def test_api_normalizes_encoded_results_and_count():
 
     assert page.total_count == 1
     assert page.results[0].stop_id == "123"
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "expected_error"),
+    [
+        (401, "invalid subscription key", StibMivbAuthError),
+        (403, "access denied", StibMivbAuthError),
+        (403, "Quota exceeded", StibMivbRateLimitError),
+        (403, "Out of call volume quota", StibMivbRateLimitError),
+        (429, "", StibMivbRateLimitError),
+    ],
+)
+async def test_api_distinguishes_authentication_and_quota_errors(
+    status, body, expected_error
+):
+    """Keep credential failures separate from quota responses."""
+    transport = httpx2.MockTransport(
+        lambda request: httpx2.Response(status, json={"message": body})
+    )
+    async with httpx2.AsyncClient(transport=transport) as client:
+        api = StibMivbApiClient("test_api_key", client=client)
+        with pytest.raises(expected_error):
+            await api.async_get_data()
+
+
+async def test_api_batches_stop_and_line_filters(caplog):
+    """Build one request for different stop and line filters."""
+    requests = []
+
+    def handler(request):
+        requests.append(request)
+        return httpx2.Response(200, json={"total_count": 0, "results": []})
+
+    caplog.set_level(logging.DEBUG, logger="custom_components.stib_mivb.adapters.stib")
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(handler)) as client:
+        api = StibMivbApiClient("test_api_key", client=client)
+        await api.async_get_waiting_times(
+            filters=[("3751", "T81"), ("1047", None), ("3751", "T81")],
+            limit=1000,
+        )
+
+    [request] = requests
+    assert (
+        request.url.params["where"]
+        == '(pointid=3751 AND lineid="T81") OR (pointid=1047)'
+    )
+    assert request.url.params["limit"] == "1000"
+    assert "Requesting STIB-MIVB dataset" in caplog.text
+    assert "Received 0 of 0 STIB-MIVB records" in caplog.text
+    assert "test_api_key" not in caplog.text

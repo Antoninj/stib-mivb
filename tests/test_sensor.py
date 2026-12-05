@@ -68,9 +68,8 @@ async def test_departure_sensor_state_and_attributes(hass, bypass_get_data):
         await hass.async_block_till_done()
 
     async_get_waiting_times.assert_awaited_once_with(
-        stop_id="3751",
-        line_id="T81",
-        limit=3,
+        filters=[("3751", "T81")],
+        limit=1000,
     )
     state = hass.states.get("sensor.stib_mivb_esplanade_t81")
     entity_registry = er.async_get(hass)
@@ -166,9 +165,8 @@ async def test_departure_sensor_normalizes_realtime_stop_suffix(hass, bypass_get
         await hass.async_block_till_done()
 
     async_get_waiting_times.assert_awaited_once_with(
-        stop_id="5462",
-        line_id="8",
-        limit=3,
+        filters=[("5462", "8")],
+        limit=1000,
     )
     state = hass.states.get("sensor.stib_mivb_ulb_8_louise")
 
@@ -286,7 +284,7 @@ async def test_departure_sensors_share_config_entry_device(hass, bypass_get_data
     assert devices[0].identifiers == {(DOMAIN, config_entry.entry_id)}
 
 
-async def test_departure_sensors_share_same_stop_and_line_request(
+async def test_departure_sensors_batch_distinct_stops_and_share_matching_filters(
     hass, bypass_get_data
 ):
     """Share one API request while applying each monitor's own filter and limit."""
@@ -310,6 +308,12 @@ async def test_departure_sensors_share_same_stop_and_line_request(
                     CONF_LINE_ID: "8",
                     CONF_LIMIT: 3,
                 },
+                {
+                    CONF_MONITOR_ID: "central",
+                    CONF_NAME: "Central",
+                    CONF_STOP_ID: "8122",
+                    CONF_LINE_ID: "1",
+                },
             ],
         },
     )
@@ -323,14 +327,18 @@ async def test_departure_sensors_share_same_stop_and_line_request(
         expected_arrival=None,
     )
     roodebeek = buyl.model_copy(update={"destination": "ROODEBEEK", "minutes": 3})
+    central = buyl.model_copy(update={"stop_id": "8122", "line_id": "1", "minutes": 0})
     with patch(
         "custom_components.stib_mivb.StibMivbApiClient.async_get_waiting_times",
-        return_value=DatasetPage(results=[buyl, roodebeek], total_count=1),
+        return_value=DatasetPage(results=[buyl, roodebeek, central], total_count=2),
     ) as get_waiting_times:
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
 
-    get_waiting_times.assert_awaited_once_with(stop_id="1047", line_id="8", limit=3)
+    get_waiting_times.assert_awaited_once_with(
+        filters=[("1047", "8"), ("8122", "1")], limit=1000
+    )
+    assert hass.states.get("sensor.stib_mivb_central").state == "0"
     buyl_state = hass.states.get("sensor.stib_mivb_buyl")
     all_state = hass.states.get("sensor.stib_mivb_all")
     assert buyl_state.state == "7"

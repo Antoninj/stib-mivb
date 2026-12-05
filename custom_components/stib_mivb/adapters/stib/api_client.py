@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from enum import StrEnum
+from time import monotonic
 from typing import Annotated, Any, TypedDict
 
 import httpx2
@@ -49,6 +50,10 @@ class StibMivbAuthError(StibMivbApiError):
     """Raised when the API key is rejected."""
 
 
+class StibMivbRateLimitError(StibMivbApiError):
+    """Raised when the API rate limit or quota is exhausted."""
+
+
 class StibMivbApiClient(TransitGateway):
     """Client for STIB-MIVB datasets exposed by Belgian Mobility."""
 
@@ -78,13 +83,14 @@ class StibMivbApiClient(TransitGateway):
         *,
         stop_id: str | None = None,
         line_id: str | None = None,
+        filters: list[tuple[str, str | None]] | None = None,
         limit: int | None = None,
         offset: int | None = None,
     ) -> DatasetPage[WaitingTime]:
         """Fetch waiting-times with explicit query parameters."""
         payload = await self.async_fetch_dataset(
             Dataset.WAITING_TIMES,
-            where=_build_where(pointid=stop_id, lineid=line_id),
+            where=_build_waiting_times_where(stop_id, line_id, filters),
             limit=limit,
             offset=offset,
         )
@@ -174,12 +180,20 @@ class StibMivbApiClient(TransitGateway):
         url: str,
         params: dict[str, Any],
     ) -> dict[str, Any]:
+        started = monotonic()
+        _LOGGER.debug(
+            "Requesting STIB-MIVB dataset %s with query fields %s", url, sorted(params)
+        )
         try:
             response = await self._client.get(
                 url,
                 params=params,
                 headers=self._headers,
             )
+            if response.status_code == 429 or (
+                response.status_code == 403 and _is_quota_response(response)
+            ):
+                raise StibMivbRateLimitError("The STIB-MIVB API quota was exceeded.")
             if response.status_code in (401, 403):
                 raise StibMivbAuthError("The provided API key was rejected.")
 
@@ -204,7 +218,29 @@ class StibMivbApiClient(TransitGateway):
         except ValidationError as exception:
             raise StibMivbApiError("Unexpected dataset response.") from exception
 
+        _LOGGER.debug(
+            "Received %d of %d STIB-MIVB records from %s in %.2f seconds",
+            len(envelope["results"]),
+            envelope["total_count"],
+            url,
+            monotonic() - started,
+        )
         return {**data, **envelope}
+
+
+def _is_quota_response(response: httpx2.Response) -> bool:
+    """Recognize a quota-related forbidden response from the gateway."""
+    body = response.text.casefold()
+    return "Retry-After" in response.headers or any(
+        phrase in body
+        for phrase in (
+            "quota exceeded",
+            "quota is exceeded",
+            "call volume quota",
+            "rate limit",
+            "too many requests",
+        )
+    )
 
 
 def _parse_page[T](
@@ -226,6 +262,21 @@ def _build_where(**filters_by_field: str | None) -> str | None:
     return " AND ".join(filters) if filters else None
 
 
+def _build_waiting_times_where(
+    stop_id: str | None,
+    line_id: str | None,
+    filters: list[tuple[str, str | None]] | None,
+) -> str | None:
+    if not filters:
+        return _build_where(pointid=stop_id, lineid=line_id)
+
+    clauses = [
+        _build_where(pointid=filter_stop_id, lineid=filter_line_id)
+        for filter_stop_id, filter_line_id in dict.fromkeys(filters)
+    ]
+    return " OR ".join(f"({clause})" for clause in clauses if clause)
+
+
 def _quote_value(value: str) -> str:
     if value.isdigit():
         return value
@@ -239,4 +290,5 @@ __all__ = [
     "StibMivbApiClient",
     "StibMivbApiError",
     "StibMivbAuthError",
+    "StibMivbRateLimitError",
 ]

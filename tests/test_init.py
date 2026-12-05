@@ -1,10 +1,11 @@
 """Test STIB-MIVB setup process."""
 
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, Mock, call, patch
 
 import pytest
 from homeassistant.config_entries import ConfigEntryAuthFailed, ConfigEntryState
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from pytest_homeassistant.common import MockConfigEntry
@@ -13,6 +14,7 @@ from custom_components.stib_mivb import async_setup_entry
 from custom_components.stib_mivb.adapters.stib.api_client import (
     StibMivbApiError,
     StibMivbAuthError,
+    StibMivbRateLimitError,
 )
 from custom_components.stib_mivb.const import (
     CONF_LINE_ID,
@@ -22,7 +24,11 @@ from custom_components.stib_mivb.const import (
     CONF_STOP_ID,
     DOMAIN,
 )
-from custom_components.stib_mivb.coordinator import StibMivbDataUpdateCoordinator
+from custom_components.stib_mivb.coordinator import (
+    RATE_LIMIT_RETRY_INTERVAL,
+    SCAN_INTERVAL,
+    StibMivbDataUpdateCoordinator,
+)
 from custom_components.stib_mivb.domain.datasets import DatasetPage
 from custom_components.stib_mivb.domain.models import WaitingTime
 from custom_components.stib_mivb.repairs import INVALID_API_KEY_ISSUE
@@ -185,20 +191,19 @@ async def test_coordinator_parses_waiting_times(hass):
         translation_key=INVALID_API_KEY_ISSUE,
     )
     api_client = Mock()
+    departure = WaitingTime(
+        stop_id="8122",
+        stop_name="Central Station",
+        line_id="1",
+        destination="Gare de l'Ouest",
+        minutes=3,
+        expected_arrival=None,
+    )
     api_client.async_get_waiting_times = AsyncMock(
-        return_value=DatasetPage(
-            results=[
-                WaitingTime(
-                    stop_id="8122",
-                    stop_name="Central Station",
-                    line_id="1",
-                    destination="Gare de l'Ouest",
-                    minutes=3,
-                    expected_arrival=None,
-                )
-            ],
-            total_count=1,
-        )
+        side_effect=[
+            DatasetPage(total_count=1001),
+            DatasetPage(results=[departure], total_count=1001),
+        ]
     )
     coordinator = StibMivbDataUpdateCoordinator(
         hass,
@@ -209,13 +214,11 @@ async def test_coordinator_parses_waiting_times(hass):
     data = await coordinator._async_update_data()
 
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
-    assert len(data["central"]) == 1
-    [departure] = data["central"]
-    assert departure.stop_id == "8122"
-    assert departure.stop_name == "Central Station"
-    assert departure.line_id == "1"
-    assert departure.destination == "Gare de l'Ouest"
-    assert departure.minutes == 3
+    assert data == {"central": [departure]}
+    assert api_client.async_get_waiting_times.await_args_list == [
+        call(filters=[("8122", "1")], limit=1000),
+        call(filters=[("8122", "1")], limit=1000, offset=1000),
+    ]
 
 
 async def test_options_flow_reloads_entry_once(hass, bypass_get_data):
@@ -250,3 +253,66 @@ async def test_options_flow_reloads_entry_once(hass, bypass_get_data):
             assert entry.state is ConfigEntryState.LOADED
             assert not entry.update_listeners
     assert len(hass.data[DOMAIN][entry.entry_id].monitors) == 1
+
+
+async def test_setup_entry_waits_after_quota_error(hass):
+    """The startup credential probe uses the same delay on quota errors."""
+    entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG)
+    entry.add_to_hass(hass)
+    with (
+        patch(
+            "custom_components.stib_mivb.StibMivbApiClient.async_get_data",
+            side_effect=StibMivbRateLimitError("quota exceeded"),
+        ),
+        pytest.raises(ConfigEntryNotReady) as error,
+    ):
+        await async_setup_entry(hass, entry)
+
+    assert error.value.retry_after == 900
+    assert entry.entry_id not in hass.data[DOMAIN]
+
+
+async def test_coordinator_backs_off_until_quota_recovers(hass, caplog):
+    """Keep the longer refresh interval until an API request succeeds."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=MOCK_CONFIG,
+        options={
+            CONF_MONITORS: [
+                {
+                    CONF_MONITOR_ID: "central",
+                    CONF_NAME: "Central Station",
+                    CONF_STOP_ID: "8122",
+                    CONF_LINE_ID: "1",
+                },
+            ]
+        },
+    )
+    entry.add_to_hass(hass)
+    api = Mock(
+        async_get_waiting_times=AsyncMock(
+            side_effect=[
+                StibMivbRateLimitError("quota exceeded"),
+                StibMivbRateLimitError("quota exceeded"),
+                StibMivbApiError("temporarily offline"),
+                DatasetPage(),
+            ]
+        )
+    )
+    caplog.set_level("INFO", logger="custom_components.stib_mivb")
+    coordinator = StibMivbDataUpdateCoordinator(hass, entry=entry, client=api)
+
+    for _ in range(2):
+        with pytest.raises(UpdateFailed) as error:
+            await coordinator._async_update_data()
+        assert error.value.retry_after == 900
+        assert coordinator.update_interval == RATE_LIMIT_RETRY_INTERVAL
+
+    with pytest.raises(UpdateFailed, match="temporarily offline"):
+        await coordinator._async_update_data()
+    assert coordinator.update_interval == RATE_LIMIT_RETRY_INTERVAL
+    assert caplog.text.count("Backing off for 15 minutes") == 1
+
+    assert await coordinator._async_update_data() == {"central": []}
+    assert coordinator.update_interval == SCAN_INTERVAL
+    assert "quota recovered" in caplog.text
