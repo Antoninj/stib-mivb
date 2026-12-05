@@ -59,12 +59,12 @@ Keep changes scoped to one behavior or maintenance task where possible.
 
 ## Marketplace Releases
 
-1. Set the release version in `custom_components/stib_mivb/manifest.json`.
-   Keep the minimum Home Assistant version in `hacs.json` and the README in sync.
+1. Update the version in the integration manifest, `const.py`, and
+   `pyproject.toml`, then regenerate `uv.lock` with `uv lock`. Keep the
+   minimum Home Assistant version in `hacs.json` and the README in sync.
 2. On the public repository, verify that HACS and Hassfest pass for the release
    commit. The HACS workflow runs all checks once the repository is public.
-3. Publish a full GitHub release. For the first release, use tag `0.1.0` to match
-   the current integration manifest.
+3. Publish a full GitHub release with a tag matching the integration manifest.
 4. Verify that the Marketplace link in the README opens the repository and that
    the released integration can be installed and configured.
 5. For inclusion in the default catalog, follow the

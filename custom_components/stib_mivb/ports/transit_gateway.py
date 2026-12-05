@@ -19,6 +19,7 @@ class TransitGateway(Protocol):
         *,
         stop_id: str | None = None,
         line_id: str | None = None,
+        filters: list[tuple[str, str | None]] | None = None,
         limit: int | None = None,
         offset: int | None = None,
     ) -> DatasetPage[WaitingTime]:

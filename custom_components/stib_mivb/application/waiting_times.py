@@ -8,12 +8,14 @@ from ..domain.datasets import DatasetPage
 from ..domain.models import DepartureMonitor, WaitingTime, realtime_stop_id
 from ..ports import TransitGateway
 
+WAITING_TIMES_PAGE_SIZE = 1000
+
 
 async def load_monitor_waiting_times(
     gateway: TransitGateway,
     monitors: list[DepartureMonitor],
 ) -> dict[str, list[WaitingTime]]:
-    """Load departures for each monitor, sharing requests for the same stop and line."""
+    """Load departures for each monitor, batching their stop and line filters."""
     if not monitors:
         await gateway.async_get_data()
         return {}
@@ -26,22 +28,31 @@ async def load_monitor_waiting_times(
             monitor
         )
 
+    filters = list(monitors_by_query)
+    page = await gateway.async_get_waiting_times(
+        filters=filters, limit=WAITING_TIMES_PAGE_SIZE
+    )
+    results = list(page.results)
+    for offset in range(
+        WAITING_TIMES_PAGE_SIZE, page.total_count, WAITING_TIMES_PAGE_SIZE
+    ):
+        next_page = await gateway.async_get_waiting_times(
+            filters=filters, limit=WAITING_TIMES_PAGE_SIZE, offset=offset
+        )
+        results.extend(next_page.results)
+
+    departures_by_stop: dict[str, list[WaitingTime]] = defaultdict(list)
+    for departure in sort_by_arrival(results):
+        if departure.stop_id is not None:
+            departures_by_stop[realtime_stop_id(departure.stop_id)].append(departure)
+
     departures_by_monitor: dict[str, list[WaitingTime]] = {}
     for (stop_id, line_id), matching_monitors in monitors_by_query.items():
-        page = await gateway.async_get_waiting_times(
-            stop_id=stop_id,
-            line_id=line_id,
-            limit=max(monitor.limit for monitor in matching_monitors),
-        )
-        departures = sort_by_arrival(
-            [
-                departure
-                for departure in page.results
-                if departure.stop_id is not None
-                and realtime_stop_id(departure.stop_id) == stop_id
-                and (line_id is None or departure.line_id == line_id)
-            ]
-        )
+        departures = [
+            departure
+            for departure in departures_by_stop[stop_id]
+            if line_id is None or departure.line_id == line_id
+        ]
         for monitor in matching_monitors:
             departures_by_monitor[monitor.monitor_id] = filter_by_destination(
                 departures, monitor.destination

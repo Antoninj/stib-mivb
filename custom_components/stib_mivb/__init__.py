@@ -19,9 +19,10 @@ from .adapters.stib.api_client import (
     StibMivbApiClient,
     StibMivbApiError,
     StibMivbAuthError,
+    StibMivbRateLimitError,
 )
 from .const import CONF_API_KEY, DOMAIN, PLATFORMS, STARTUP_MESSAGE
-from .coordinator import StibMivbDataUpdateCoordinator
+from .coordinator import RATE_LIMIT_RETRY_INTERVAL, StibMivbDataUpdateCoordinator
 from .repairs import (
     async_create_invalid_api_key_issue,
     async_delete_invalid_api_key_issue,
@@ -53,6 +54,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
     except StibMivbAuthError as exception:
         async_create_invalid_api_key_issue(hass, entry)
         raise ConfigEntryAuthFailed from exception
+    except StibMivbRateLimitError as exception:
+        raise ConfigEntryNotReady(
+            str(exception), retry_after=RATE_LIMIT_RETRY_INTERVAL.total_seconds()
+        ) from exception
     except StibMivbApiError as exception:
         raise ConfigEntryNotReady from exception
 

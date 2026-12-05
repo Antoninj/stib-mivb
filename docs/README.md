@@ -51,7 +51,10 @@ The sensor state is the number of minutes to the next matching departure.
 A value of `0` means the next departure is due now. The `departures` attribute
 contains the retained departures in arrival order, including their destination
 and expected arrival when available. The integration refreshes monitored
-departures every 30 seconds.
+departures every 30 seconds, grouping monitors into one request in normal use.
+If the API reports a rate or quota limit, the integration waits 15 minutes
+before polling again. It returns to 30-second polling after a successful
+refresh.
 
 ## Belgian Mobility datasets
 
