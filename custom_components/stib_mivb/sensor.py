@@ -27,13 +27,22 @@ async def async_setup_entry(
 ) -> None:
     """Set up monitor-backed sensors."""
     coordinator: StibMivbDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
-    device = dr.async_get(hass).async_get_or_create(
+    device_registry = dr.async_get(hass)
+    device = device_registry.async_get_or_create(
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, entry.entry_id)},
+        entry_type=dr.DeviceEntryType.SERVICE,
         name=NAME,
         manufacturer=NAME,
         model=VERSION,
     )
+    if device.entry_type is not dr.DeviceEntryType.SERVICE:
+        device = (
+            device_registry.async_update_device(
+                device.id, entry_type=dr.DeviceEntryType.SERVICE
+            )
+            or device
+        )
     for subentry in entry.get_subentries_of_type(MONITOR_SUBENTRY):
         sensor = StibMivbDepartureSensor(
             coordinator, entry, monitor_from_subentry(subentry)

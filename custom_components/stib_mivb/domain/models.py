@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import string
 from datetime import datetime
+from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -12,6 +13,21 @@ class _DomainModel(BaseModel):
     """Base model for normalized integration data."""
 
     model_config = ConfigDict(frozen=True)
+
+
+class TransportMode(StrEnum):
+    """Transport modes exposed by the STIB timetable."""
+
+    BUS = "bus"
+    TRAM = "tram"
+    METRO = "metro"
+
+
+class LineMetadata(_DomainModel):
+    """Public line name and transport mode from the timetable."""
+
+    name: str | None = None
+    mode: TransportMode | None = None
 
 
 class Stop(_DomainModel):

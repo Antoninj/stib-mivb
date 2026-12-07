@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import logging
 from collections.abc import Callable
 from enum import StrEnum
 from time import monotonic
 from typing import Annotated, Any, TypedDict
+from zipfile import ZipFile
 
 import httpx2
 from pydantic import Field, Json, TypeAdapter, ValidationError
 
 from ...domain.datasets import DatasetPage
-from ...domain.models import Stop, StopsByLine, WaitingTime
+from ...domain.models import LineMetadata, Stop, StopsByLine, TransportMode, WaitingTime
 from ...ports import TransitGateway
 from .parsers import parse_stops, parse_stops_by_line, parse_waiting_times
 
@@ -20,6 +23,8 @@ DEFAULT_BASE_URL = (
     "https://api-management-opendata-production.azure-api.net/api/datasets/stibmivb"
 )
 TIMEOUT = 10
+GTFS_URL = "https://opendata-discovery-gtfs-static.api.production.belgianmobility.io/api/gtfs/feed/stibmivb/static"
+GTFS_ROUTE_TYPES = {0: TransportMode.TRAM, 1: TransportMode.METRO, 3: TransportMode.BUS}
 
 _LOGGER: logging.Logger = logging.getLogger(__package__)
 
@@ -140,6 +145,36 @@ class StibMivbApiClient(TransitGateway):
             offset=offset,
         )
         return _parse_page(payload, parse_stops_by_line)
+
+    async def async_get_line_metadata(self) -> dict[str, LineMetadata]:
+        """Fetch public line names and modes from the STIB GTFS static feed."""
+        try:
+            response = await self._client.get(GTFS_URL)
+            response.raise_for_status()
+            with ZipFile(io.BytesIO(response.content)) as archive:
+                routes_file = next(
+                    name
+                    for name in archive.namelist()
+                    if name.rsplit("/", 1)[-1] == "routes.txt"
+                )
+                rows = csv.DictReader(
+                    io.TextIOWrapper(archive.open(routes_file), encoding="utf-8-sig")
+                )
+                lines: dict[str, LineMetadata] = {}
+                for row in rows:
+                    try:
+                        mode = GTFS_ROUTE_TYPES.get(int(row["route_type"]))
+                    except KeyError, TypeError, ValueError:
+                        mode = None
+                    line_id = (row.get("route_short_name") or "").strip()
+                    if line_id:
+                        lines[line_id] = LineMetadata(
+                            name=(row.get("route_long_name") or "").strip() or None,
+                            mode=mode,
+                        )
+                return lines
+        except (httpx2.HTTPError, OSError, StopIteration, KeyError, ValueError) as err:
+            raise StibMivbApiError("Unable to load STIB GTFS line metadata.") from err
 
     async def async_get_shape_files(self) -> DatasetPage[dict[str, Any]]:
         """Fetch shape-files metadata."""

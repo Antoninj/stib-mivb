@@ -269,6 +269,11 @@ async def test_departure_sensors_share_config_entry_device(hass, bypass_get_data
     )
     config_entry.add_to_hass(hass)
 
+    original_device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=config_entry.entry_id,
+        identifiers={(DOMAIN, config_entry.entry_id)},
+    )
+
     with patch(
         "custom_components.stib_mivb.adapters.stib.api_client.StibMivbApiClient.async_get_waiting_times",
         new=AsyncMock(
@@ -296,6 +301,8 @@ async def test_departure_sensors_share_config_entry_device(hass, bypass_get_data
     [device] = devices
     assert device.identifiers == {(DOMAIN, config_entry.entry_id)}
     assert device.config_subentry_id is None
+    assert device.id == original_device.id
+    assert device.entry_type is dr.DeviceEntryType.SERVICE
     sensors = er.async_entries_for_device(er.async_get(hass), device.id)
     assert {sensor.config_subentry_id for sensor in sensors} == set(
         config_entry.subentries

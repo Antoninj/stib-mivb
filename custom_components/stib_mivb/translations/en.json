@@ -22,34 +22,52 @@
         "reconfigure": "Edit departure monitor"
       },
       "step": {
-        "user": {
-          "title": "Add a departure monitor",
-          "menu_options": {
-            "by_stop": "Search by stop",
-            "by_line": "Browse by line",
-            "manual": "Enter a stop ID"
-          }
-        },
-        "reconfigure": {
-          "title": "Edit departure monitor",
-          "menu_options": {
-            "details": "Edit name and departure options",
-            "by_stop": "Search by stop",
-            "by_line": "Browse by line",
-            "manual": "Enter a stop ID"
-          }
-        },
-        "by_stop": {
-          "title": "Find a stop",
+        "details": {
+          "title": "Departure monitor",
+          "description": "Stop: {stop} · Line: {line} · Destination: {destination}",
           "data": {
-            "stop_id": "Stop name or ID"
+            "name": "Sensor name",
+            "change_route": "Change line or stop",
+            "limit": "Upcoming departures to include"
+          },
+          "sections": {
+            "departure_options": {
+              "name": "Advanced options",
+              "data": {
+                "destination": "Custom destination filter"
+              },
+              "data_description": {
+                "destination": "Edit this filter if the live feed uses a different terminus name from the selected destination. Clear it to include all destinations."
+              }
+            }
+          },
+          "data_description": {
+            "limit": "The sensor shows the wait until the next departure. This sets the maximum number of departures in its detailed list.",
+            "change_route": "To change only the stop, select your current line again."
           }
         },
-        "route_at_stop": {
-          "title": "Choose a route",
-          "description": "Choose a line and direction serving {stop}.",
+        "manual": {
+          "title": "Enter a stop ID",
           "data": {
-            "selected_direction": "Line and direction"
+            "name": "Sensor name",
+            "stop_id": "Stop ID",
+            "line_id": "Line ID",
+            "limit": "Upcoming departures to include"
+          },
+          "data_description": {
+            "line_id": "Leave blank for all lines at this stop.",
+            "limit": "The sensor shows the wait until the next departure. This sets the maximum number of departures in its detailed list."
+          },
+          "sections": {
+            "departure_options": {
+              "name": "Advanced options",
+              "data": {
+                "destination": "Custom destination filter"
+              },
+              "data_description": {
+                "destination": "Edit this filter if the live feed uses a different terminus name from the selected destination. Clear it to include all destinations."
+              }
+            }
           }
         },
         "by_line": {
@@ -59,63 +77,23 @@
           }
         },
         "direction": {
-          "title": "Choose a direction",
+          "title": "Choose a destination",
           "data": {
-            "selected_direction": "Direction"
+            "selected_direction": "Destination"
           }
         },
         "stop_on_route": {
           "title": "Choose a stop",
           "data": {
-            "stop_id": "Stop"
-          }
-        },
-        "details": {
-          "title": "Confirm departure monitor",
-          "description": "Stop: {stop} · Line: {line}",
-          "data": {
-            "name": "Sensor name"
-          },
-          "sections": {
-            "departure_options": {
-              "name": "Departure options",
-              "data": {
-                "destination": "Destination filter",
-                "limit": "Departures to keep"
-              },
-              "data_description": {
-                "destination": "Enter part of the destination name shown in the live feed. Leave blank for all destinations."
-              }
-            }
-          }
-        },
-        "manual": {
-          "title": "Enter a stop ID",
-          "data": {
-            "name": "Sensor name",
-            "stop_id": "Stop ID",
-            "line_id": "Line ID"
-          },
-          "data_description": {
-            "line_id": "Leave blank for all lines at this stop."
-          },
-          "sections": {
-            "departure_options": {
-              "name": "Departure options",
-              "data": {
-                "destination": "Destination filter",
-                "limit": "Departures to keep"
-              },
-              "data_description": {
-                "destination": "Enter part of the destination name shown in the live feed. Leave blank for all destinations."
-              }
-            }
+            "stop_id": "Stop name"
           }
         }
       },
       "error": {
         "invalid_monitor": "Enter a sensor name and a stop ID.",
-        "discovery_unavailable": "The stop list is unavailable. Enter a stop ID to continue."
+        "discovery_unavailable": "The stop list is unavailable. Enter a stop ID to continue.",
+        "invalid_line_choice": "Select a line from the results.",
+        "invalid_stop_choice": "Select a stop from the results."
       }
     }
   },

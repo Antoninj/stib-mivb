@@ -20,7 +20,7 @@ def test_build_discovery_data():
                         "destination": '{"fr":"NEERPEDE"}',
                         "direction": "Suburb",
                         "lineid": "T81",
-                        "points": '[{"id":"3751","order":1},{"id":"3752","order":2}]',
+                        "points": '[{"id":"3751","order":1},{"id":"3752F","order":2},{"id":"0001","order":3}]',
                     }
                 ],
                 "total_count": 1,
@@ -37,6 +37,7 @@ def test_build_discovery_data():
         ),
     )
 
+    assert list(data.stops) == ["3751", "3752F", "0001"]
     assert [line.line_id for line in data.lines] == ["T81"]
     direction = data.directions_for_line("T81")[0]
     assert direction.destination == "NEERPEDE"
@@ -45,5 +46,6 @@ def test_build_discovery_data():
         (stop.stop_id, stop.name) for stop in data.stops_for_direction(direction.key)
     ] == [
         ("3751", "ESPLANADE"),
-        ("3752", "OTHER STOP"),
+        ("3752F", "OTHER STOP"),
+        ("0001", None),
     ]
