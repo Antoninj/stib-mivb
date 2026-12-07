@@ -22,34 +22,52 @@
         "reconfigure": "Modifier le suivi de départ"
       },
       "step": {
-        "user": {
-          "title": "Ajouter un suivi de départ",
-          "menu_options": {
-            "by_stop": "Rechercher un arrêt",
-            "by_line": "Parcourir les lignes",
-            "manual": "Saisir un identifiant d’arrêt"
-          }
-        },
-        "reconfigure": {
-          "title": "Modifier le suivi de départ",
-          "menu_options": {
-            "details": "Modifier le nom et les options de départ",
-            "by_stop": "Rechercher un arrêt",
-            "by_line": "Parcourir les lignes",
-            "manual": "Saisir un identifiant d’arrêt"
-          }
-        },
-        "by_stop": {
-          "title": "Rechercher un arrêt",
+        "details": {
+          "title": "Suivi de départ",
+          "description": "Arrêt : {stop} · Ligne : {line} · Destination : {destination}",
           "data": {
-            "stop_id": "Nom ou identifiant de l’arrêt"
+            "name": "Nom du capteur",
+            "change_route": "Changer de ligne ou d’arrêt",
+            "limit": "Nombre de prochains passages à inclure"
+          },
+          "sections": {
+            "departure_options": {
+              "name": "Options avancées",
+              "data": {
+                "destination": "Filtre de destination personnalisé"
+              },
+              "data_description": {
+                "destination": "Modifiez ce filtre si le nom du terminus dans les données en temps réel diffère de la destination choisie. Laissez vide pour inclure toutes les destinations."
+              }
+            }
+          },
+          "data_description": {
+            "limit": "Le capteur affiche le temps d’attente avant le prochain passage. Ce réglage fixe le nombre maximal de passages dans la liste détaillée.",
+            "change_route": "Pour changer uniquement d’arrêt, sélectionnez de nouveau la ligne actuelle."
           }
         },
-        "route_at_stop": {
-          "title": "Choisir un itinéraire",
-          "description": "Choisissez une ligne et une direction desservant {stop}.",
+        "manual": {
+          "title": "Saisir un identifiant d’arrêt",
           "data": {
-            "selected_direction": "Ligne et direction"
+            "name": "Nom du capteur",
+            "stop_id": "Identifiant de l’arrêt",
+            "line_id": "Identifiant de la ligne",
+            "limit": "Nombre de prochains passages à inclure"
+          },
+          "data_description": {
+            "line_id": "Laissez vide pour toutes les lignes de cet arrêt.",
+            "limit": "Le capteur affiche le temps d’attente avant le prochain passage. Ce réglage fixe le nombre maximal de passages dans la liste détaillée."
+          },
+          "sections": {
+            "departure_options": {
+              "name": "Options avancées",
+              "data": {
+                "destination": "Filtre de destination personnalisé"
+              },
+              "data_description": {
+                "destination": "Modifiez ce filtre si le nom du terminus dans les données en temps réel diffère de la destination choisie. Laissez vide pour inclure toutes les destinations."
+              }
+            }
           }
         },
         "by_line": {
@@ -59,63 +77,23 @@
           }
         },
         "direction": {
-          "title": "Choisir une direction",
+          "title": "Choisir une destination",
           "data": {
-            "selected_direction": "Direction"
+            "selected_direction": "Destination"
           }
         },
         "stop_on_route": {
           "title": "Choisir un arrêt",
           "data": {
-            "stop_id": "Arrêt"
-          }
-        },
-        "details": {
-          "title": "Confirmer le suivi de départ",
-          "description": "Arrêt : {stop} · Ligne : {line}",
-          "data": {
-            "name": "Nom du capteur"
-          },
-          "sections": {
-            "departure_options": {
-              "name": "Options de départ",
-              "data": {
-                "destination": "Filtre de destination",
-                "limit": "Nombre de départs à conserver"
-              },
-              "data_description": {
-                "destination": "Saisissez une partie du nom de la destination affichée dans le flux en temps réel. Laissez vide pour toutes les destinations."
-              }
-            }
-          }
-        },
-        "manual": {
-          "title": "Saisir un identifiant d’arrêt",
-          "data": {
-            "name": "Nom du capteur",
-            "stop_id": "Identifiant de l’arrêt",
-            "line_id": "Identifiant de la ligne"
-          },
-          "data_description": {
-            "line_id": "Laissez vide pour toutes les lignes de cet arrêt."
-          },
-          "sections": {
-            "departure_options": {
-              "name": "Options de départ",
-              "data": {
-                "destination": "Filtre de destination",
-                "limit": "Nombre de départs à conserver"
-              },
-              "data_description": {
-                "destination": "Saisissez une partie du nom de la destination affichée dans le flux en temps réel. Laissez vide pour toutes les destinations."
-              }
-            }
+            "stop_id": "Nom de l’arrêt"
           }
         }
       },
       "error": {
         "invalid_monitor": "Saisissez un nom de capteur et un identifiant d’arrêt.",
-        "discovery_unavailable": "La liste des arrêts est indisponible. Saisissez un identifiant d’arrêt pour continuer."
+        "discovery_unavailable": "La liste des arrêts est indisponible. Saisissez un identifiant d’arrêt pour continuer.",
+        "invalid_line_choice": "Sélectionnez une ligne dans les résultats.",
+        "invalid_stop_choice": "Sélectionnez un arrêt dans les résultats."
       }
     }
   },

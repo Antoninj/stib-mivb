@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Protocol
 
 from ..domain.datasets import DatasetPage
-from ..domain.models import Stop, StopsByLine, WaitingTime
+from ..domain.models import LineMetadata, Stop, StopsByLine, WaitingTime
 
 
 class TransitGateway(Protocol):
@@ -48,6 +48,9 @@ class TransitGateway(Protocol):
         offset: int | None = None,
     ) -> DatasetPage[StopsByLine]:
         """Fetch stops-by-line with explicit query parameters."""
+
+    async def async_get_line_metadata(self) -> dict[str, LineMetadata]:
+        """Fetch timetable metadata indexed by public line number."""
 
     async def async_get_shape_files(self) -> DatasetPage[dict[str, Any]]:
         """Fetch shape-files metadata."""

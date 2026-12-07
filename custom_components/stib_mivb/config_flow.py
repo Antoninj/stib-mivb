@@ -15,6 +15,7 @@ from homeassistant.config_entries import (
     SubentryFlowResult,
 )
 from homeassistant.core import callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 from homeassistant.helpers.httpx_client import get_async_client
 from pydantic import ValidationError
@@ -35,12 +36,14 @@ from .application.discovery import (
     StopChoice,
     async_get_discovery_data,
     direction_label,
+    transport_mode_symbol,
 )
 from .const import (
     CONF_API_KEY,
     CONF_DESTINATION,
     CONF_LIMIT,
     CONF_LINE_ID,
+    CONF_NAME,
     CONF_SELECTED_DIRECTION,
     CONF_STOP_ID,
     CONFIG_ENTRY_VERSION,
@@ -49,7 +52,12 @@ from .const import (
     NAME,
 )
 from .domain.models import DepartureMonitor
-from .flow_helpers import DEPARTURE_OPTIONS, monitor_default_name, monitor_schema
+from .flow_helpers import (
+    CHANGE_ROUTE,
+    DEPARTURE_OPTIONS,
+    monitor_default_name,
+    monitor_schema,
+)
 
 
 class StibMivbFlowHandler(ConfigFlow, domain=DOMAIN):
@@ -104,28 +112,23 @@ class DepartureMonitorFlow(ConfigSubentryFlow):
         """Initialize the route selection."""
         self._discovery: StibMivbDiscoveryData | None = None
         self._previous: DepartureMonitor | None = None
+        self._stop: StopChoice | None = None
         self._line_id: str | None = None
         self._direction: DirectionChoice | None = None
-        self._stop: StopChoice | None = None
         self._discovery_unavailable = False
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
-        """Choose how to find a stop."""
-        return self.async_show_menu(
-            step_id="user", menu_options=["by_stop", "by_line", "manual"]
-        )
+        """Open the line picker directly."""
+        return await self.async_step_by_line(user_input)
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
-        """Choose which part of an existing monitor to change."""
+        """Open the current departure monitor details."""
         self._previous = monitor_from_subentry(self._get_reconfigure_subentry())
-        return self.async_show_menu(
-            step_id="reconfigure",
-            menu_options=["details", "by_stop", "by_line", "manual"],
-        )
+        return await self.async_step_details(user_input)
 
     async def _async_discover(self) -> StibMivbDiscoveryData | None:
         if self._discovery is None and not self._discovery_unavailable:
@@ -143,62 +146,26 @@ class DepartureMonitorFlow(ConfigSubentryFlow):
                     self._discovery_unavailable = True
         return self._discovery
 
-    async def async_step_by_stop(
-        self, user_input: dict[str, Any] | None = None
-    ) -> SubentryFlowResult:
-        """Find a stop by name or ID."""
-        discovery = await self._async_discover()
-        if discovery is None:
-            return await self.async_step_manual()
-        if user_input is not None:
-            self._stop = discovery.stops[user_input[CONF_STOP_ID]]
-            return await self.async_step_route_at_stop()
-
-        return self.async_show_form(
-            step_id="by_stop",
-            data_schema=_choice_schema(
-                CONF_STOP_ID,
-                [
-                    {"value": stop.stop_id, "label": stop.label}
-                    for stop in discovery.stops.values()
-                ],
-                drop_down=True,
-            ),
-            last_step=False,
+    @callback
+    def _save_route(self, direction: DirectionChoice) -> SubentryFlowResult:
+        """Save the selected route with a matching generated name."""
+        assert self._stop is not None
+        name = monitor_default_name(
+            line_id=direction.line_id,
+            stop_name=self._stop.name,
+            stop_id=self._stop.stop_id,
+            destination=direction.destination,
         )
-
-    async def async_step_route_at_stop(
-        self, user_input: dict[str, Any] | None = None
-    ) -> SubentryFlowResult:
-        """Choose a line and direction serving the selected stop."""
-        assert self._discovery is not None and self._stop is not None
-        directions = self._discovery.directions_for_stop(self._stop.stop_id)
-        if len(directions) == 1:
-            self._direction = directions[0]
-            return await self.async_step_details()
-        if user_input is not None:
-            self._direction = next(
-                direction
-                for direction in directions
-                if direction.key == user_input[CONF_SELECTED_DIRECTION]
-            )
-            return await self.async_step_details()
-
-        return self.async_show_form(
-            step_id="route_at_stop",
-            data_schema=_choice_schema(
-                CONF_SELECTED_DIRECTION,
-                [
-                    {
-                        "value": direction.key,
-                        "label": f"{direction.line_id} · {direction_label(direction)}",
-                    }
-                    for direction in directions
-                ],
-            ),
-            description_placeholders={"stop": self._stop.label},
-            last_step=False,
+        result = self._save_monitor(
+            {
+                CONF_NAME: f"{transport_mode_symbol(direction.mode)} {name}".strip(),
+                CONF_STOP_ID: self._stop.stop_id,
+                CONF_LINE_ID: direction.line_id,
+                CONF_DESTINATION: direction.destination,
+            }
         )
+        assert result is not None
+        return result
 
     async def async_step_by_line(
         self, user_input: dict[str, Any] | None = None
@@ -207,20 +174,28 @@ class DepartureMonitorFlow(ConfigSubentryFlow):
         discovery = await self._async_discover()
         if discovery is None:
             return await self.async_step_manual()
+        # The searchable picker shows the submitted value after selection.
+        line_ids_by_label = {line.label: line.line_id for line in discovery.lines}
         if user_input is not None:
-            self._line_id = user_input[CONF_LINE_ID]
-            return await self.async_step_direction()
+            selection = user_input[CONF_LINE_ID]
+            line_id = line_ids_by_label.get(selection, selection)
+            if discovery.directions_for_line(line_id):
+                self._line_id = line_id
+                return await self.async_step_direction()
 
         return self.async_show_form(
             step_id="by_line",
             data_schema=_choice_schema(
                 CONF_LINE_ID,
                 [
-                    {"value": line.line_id, "label": line.label}
+                    {"value": line.label, "label": line.label}
                     for line in discovery.lines
                 ],
-                drop_down=True,
+                searchable=True,
             ),
+            errors={CONF_LINE_ID: "invalid_line_choice"}
+            if user_input is not None
+            else {},
             last_step=False,
         )
 
@@ -261,52 +236,57 @@ class DepartureMonitorFlow(ConfigSubentryFlow):
             stop.stop_id: stop
             for stop in self._discovery.stops_for_direction(self._direction.key)
         }
+        stop_ids_by_label = {stop.label: stop.stop_id for stop in stops.values()}
         if user_input is not None:
-            self._stop = stops[user_input[CONF_STOP_ID]]
-            return await self.async_step_details()
+            selection = user_input[CONF_STOP_ID]
+            self._stop = stops.get(stop_ids_by_label.get(selection, selection))
+            if self._stop is not None:
+                return self._save_route(self._direction)
         return self.async_show_form(
             step_id="stop_on_route",
             data_schema=_choice_schema(
                 CONF_STOP_ID,
-                [
-                    {"value": stop.stop_id, "label": stop.label}
-                    for stop in stops.values()
-                ],
-                drop_down=True,
+                [{"value": stop.label, "label": stop.label} for stop in stops.values()],
+                searchable=True,
             ),
-            last_step=False,
+            errors={CONF_STOP_ID: "invalid_stop_choice"}
+            if user_input is not None
+            else {},
+            last_step=True,
         )
 
     async def async_step_details(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
-        """Confirm the monitor name and departure settings."""
+        """Edit an existing monitor or open the route picker."""
         previous = self._previous
-        if self._stop is not None and self._direction is not None:
-            line_id = self._direction.line_id
-            stop_id = self._stop.stop_id
-            default_name = (
-                previous.name
-                if previous
-                else monitor_default_name(
-                    line_id=line_id,
-                    stop_name=self._stop.name,
-                    stop_id=stop_id,
-                    destination=self._direction.destination,
-                )
+        assert previous is not None
+        if user_input and user_input.get(CHANGE_ROUTE):
+            self._previous = previous.model_copy(
+                update={
+                    "name": user_input.get(CONF_NAME, previous.name).strip()
+                    or previous.name,
+                    "limit": user_input.get(CONF_LIMIT, previous.limit),
+                }
             )
-            stop_label = self._stop.label
-        else:
-            assert previous is not None
-            line_id, stop_id = previous.line_id, previous.stop_id
-            default_name = previous.name
-            stop_label = stop_id
+            return await self.async_step_by_line()
+
+        line_id, stop_id = previous.line_id, previous.stop_id
+        entity_id = er.async_get(self.hass).async_get_entity_id(
+            "sensor", DOMAIN, f"{self._get_entry().entry_id}_{previous.monitor_id}"
+        )
+        state = self.hass.states.get(entity_id) if entity_id else None
+        stop_label = (state.attributes.get("stop_name") if state else None) or stop_id
 
         if (
             user_input is not None
             and (
                 result := self._save_monitor(
-                    {**user_input, CONF_STOP_ID: stop_id, CONF_LINE_ID: line_id}
+                    {
+                        **user_input,
+                        CONF_STOP_ID: stop_id,
+                        CONF_LINE_ID: line_id,
+                    }
                 )
             )
             is not None
@@ -315,8 +295,17 @@ class DepartureMonitorFlow(ConfigSubentryFlow):
 
         return self.async_show_form(
             step_id="details",
-            data_schema=monitor_schema(previous=previous, default_name=default_name),
-            description_placeholders={"stop": stop_label, "line": line_id or "—"},
+            data_schema=monitor_schema(
+                previous=previous,
+                default_name=previous.name,
+                default_destination=previous.destination,
+                can_change_route=True,
+            ),
+            description_placeholders={
+                "stop": stop_label,
+                "line": line_id or "—",
+                "destination": previous.destination or "—",
+            },
             errors={"base": "invalid_monitor"} if user_input is not None else {},
         )
 
@@ -370,15 +359,17 @@ class DepartureMonitorFlow(ConfigSubentryFlow):
 
 
 def _choice_schema(
-    field: str, options: list[selector.SelectOptionDict], *, drop_down: bool = False
+    field: str, options: list[selector.SelectOptionDict], *, searchable: bool = False
 ) -> vol.Schema:
     mode = selector.SelectSelectorMode.LIST
-    if drop_down or len(options) >= 6:
+    if searchable or len(options) >= 6:
         mode = selector.SelectSelectorMode.DROPDOWN
     return vol.Schema(
         {
             vol.Required(field): selector.SelectSelector(
-                selector.SelectSelectorConfig(options=options, mode=mode)
+                selector.SelectSelectorConfig(
+                    options=options, mode=mode, custom_value=searchable
+                )
             )
         }
     )
