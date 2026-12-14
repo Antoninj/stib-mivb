@@ -3,7 +3,12 @@
 from unittest.mock import patch
 
 import pytest
-from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
+from homeassistant.config_entries import (
+    SOURCE_REAUTH,
+    SOURCE_RECONFIGURE,
+    SOURCE_USER,
+    ConfigEntryState,
+)
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
@@ -138,6 +143,46 @@ async def test_connect_account_errors(hass, error, expected):
 
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": expected}
+
+
+async def test_reauth_after_setup_rejects_api_key(hass, bypass_get_data):
+    """Retry failed replacements and recover the original account in place."""
+    data = {**MOCK_CONFIG, "other_setting": "keep"}
+    entry = MockConfigEntry(domain=DOMAIN, data=data)
+    entry.add_to_hass(hass)
+    flow = hass.config_entries.flow
+
+    with patch(
+        "custom_components.stib_mivb.StibMivbApiClient.async_get_data",
+        side_effect=StibMivbAuthError("invalid key"),
+    ):
+        assert not await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    [progress] = entry.async_get_active_flows(hass, {SOURCE_REAUTH})
+    assert progress["step_id"] == "reauth_confirm"
+    flow_id = progress["flow_id"]
+    for error, expected in (
+        (StibMivbAuthError("invalid key"), "auth"),
+        (StibMivbApiError("offline"), "cannot_connect"),
+    ):
+        with patch(
+            "custom_components.stib_mivb.StibMivbApiClient.async_get_data",
+            side_effect=error,
+        ):
+            result = await flow.async_configure(flow_id, {CONF_API_KEY: "try again"})
+        assert result["type"] is FlowResultType.FORM
+        assert result["errors"] == {"base": expected}
+        assert entry.data == data
+
+    result = await flow.async_configure(flow_id, {CONF_API_KEY: " new key "})
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert hass.config_entries.async_entries(DOMAIN) == [entry]
+    assert entry.data == {**data, CONF_API_KEY: "new key"}
+    assert entry.state is ConfigEntryState.LOADED
 
 
 async def test_create_monitor_by_line(hass, configured_account, route_choices):

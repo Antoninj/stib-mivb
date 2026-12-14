@@ -7,6 +7,13 @@
         "data": {
           "api_key": "Clé API"
         }
+      },
+      "reauth_confirm": {
+        "title": "Reconnecter Belgian Mobility",
+        "description": "Saisissez une clé API Belgian Mobility valide pour rétablir l’accès aux données STIB-MIVB.",
+        "data": {
+          "api_key": "Nouvelle clé API"
+        }
       }
     },
     "error": {

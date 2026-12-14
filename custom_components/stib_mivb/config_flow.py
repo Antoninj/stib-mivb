@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 from uuid import uuid4
 
@@ -59,6 +60,14 @@ from .flow_helpers import (
     monitor_schema,
 )
 
+_API_KEY_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_API_KEY): selector.TextSelector(
+            selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+        )
+    }
+)
+
 
 class StibMivbFlowHandler(ConfigFlow, domain=DOMAIN):
     """Set up an account shared by its departure monitors."""
@@ -72,29 +81,47 @@ class StibMivbFlowHandler(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             api_key = user_input[CONF_API_KEY].strip()
-            api = StibMivbApiClient(api_key, client=get_async_client(self.hass))
-            try:
-                await api.async_get_data()
-            except StibMivbAuthError:
-                errors["base"] = "auth"
-            except StibMivbApiError:
-                errors["base"] = "cannot_connect"
-            else:
+            if (error := await self._async_check_api_key(api_key)) is None:
                 return self.async_create_entry(title=NAME, data={CONF_API_KEY: api_key})
+            errors["base"] = error
 
         return self.async_show_form(
-            step_id="user",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_API_KEY): selector.TextSelector(
-                        selector.TextSelectorConfig(
-                            type=selector.TextSelectorType.PASSWORD
-                        )
-                    )
-                }
-            ),
-            errors=errors,
+            step_id="user", data_schema=_API_KEY_SCHEMA, errors=errors
         )
+
+    async def async_step_reauth(
+        self, entry_data: Mapping[str, Any]
+    ) -> ConfigFlowResult:
+        """Open the replacement API key form after an authentication failure."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Validate a replacement API key and reload the existing account."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            api_key = user_input[CONF_API_KEY].strip()
+            if (error := await self._async_check_api_key(api_key)) is None:
+                return self.async_update_reload_and_abort(
+                    self._get_reauth_entry(), data_updates={CONF_API_KEY: api_key}
+                )
+            errors["base"] = error
+
+        return self.async_show_form(
+            step_id="reauth_confirm", data_schema=_API_KEY_SCHEMA, errors=errors
+        )
+
+    async def _async_check_api_key(self, api_key: str) -> str | None:
+        """Return the form error for a rejected key or an unavailable API."""
+        api = StibMivbApiClient(api_key, client=get_async_client(self.hass))
+        try:
+            await api.async_get_data()
+        except StibMivbAuthError:
+            return "auth"
+        except StibMivbApiError:
+            return "cannot_connect"
+        return None
 
     @classmethod
     @callback

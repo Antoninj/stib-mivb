@@ -7,6 +7,13 @@
         "data": {
           "api_key": "API key"
         }
+      },
+      "reauth_confirm": {
+        "title": "Reconnect Belgian Mobility",
+        "description": "Enter a valid Belgian Mobility API key to restore access to STIB-MIVB data.",
+        "data": {
+          "api_key": "New API key"
+        }
       }
     },
     "error": {
